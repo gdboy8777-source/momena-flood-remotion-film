@@ -1,7 +1,7 @@
 import { Player } from "@remotion/player";
 import { Film, FILM, FILM_FRAMES } from "./film/Film";
 
-const REPO = "https://github.com/OWNER/REPO";
+const REPO = "https://github.com/gdboy8777-source/momena-flood-remotion-film";
 
 export default function App() {
   return (
