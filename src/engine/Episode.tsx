@@ -247,7 +247,7 @@ export const EpisodeFrame: React.FC<EpisodeProps & { f: number }> = ({ tl, f, ha
               bottom: 46,
               display: "flex",
               justifyContent: "center",
-              opacity: interpolate(f, [fd.narr.f0, fd.narr.f0 + 10, fd.narr.f1 - 10, fd.narr.f1], [0, 1, 1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }),
+              opacity: interpolate(f, [fd.narr.f0, fd.narr.f0 + 10, Math.max(fd.narr.f0 + 11, fd.narr.f1 - 10), Math.max(fd.narr.f0 + 12, fd.narr.f1)], [0, 1, 1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }),
               transform: `translateY(${interpolate(f, [fd.narr.f0, fd.narr.f0 + 12], [18, 0], { extrapolateRight: "clamp" })}px)`,
             }}
           >
