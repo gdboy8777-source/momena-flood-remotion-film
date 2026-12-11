@@ -38,21 +38,70 @@ function build(tl: Timeline, mul: Record<string, number>): CamKey[] {
   shots.sort((p, q) => p.a - q.a);
   const wide = { cx: 960, cy: 560, z: 1 };
   const keys: CamKey[] = [{ f: 0, ...wide }];
-  let last = 0;
-  for (const s of shots) {
-    const a = Math.max(s.a, last + 8);
-    const b = Math.max(s.b, a + 10);
-    if (a - last > 70) {
-      keys.push({ f: last + 14, ...wide });
-      keys.push({ f: a - 14, ...wide });
+
+  // ── narration cinematography: no shot is ever left on a static wide. Gaps between dialogue/walk shots are filled with
+  //    slow push-ins, pull-outs and pans; when the narration NAMES a character the camera goes to him/her.
+  const visibleAt = (f: number) => Object.keys(tl.by).filter((i) => f >= tl.init[i].appear);
+  const focusOf = (a: number, b: number): string | null => {
+    const n = tl.narr.find((x) => x.f1 >= a && x.f0 <= b);
+    if (!n) return null;
+    for (const id of visibleAt((a + b) >> 1)) {
+      const nm = (tl.names[id] ?? "").split(" ")[0];
+      if (nm.length >= 3 && n.text.includes(nm)) return id;
     }
-    const mid = Math.round((a + b) / 2);
-    const c = frameShot(tl, s.ids, mid, s.solo, s.mul);
-    keys.push({ f: a, ...c });
-    keys.push({ f: b, ...c });
-    last = b;
+    return null;
+  };
+  type Seg = { a: number; b: number; c0: { cx: number; cy: number; z: number }; c1: { cx: number; cy: number; z: number } };
+  const gapSegs = (g0: number, g1: number, salt: number): Seg[] => {
+    const out: Seg[] = [];
+    let t = g0;
+    let i = salt;
+    while (g1 - t > 46) {
+      let len = 110 + ((i * 37) % 50);
+      if (g1 - (t + len) < 46) len = g1 - t;
+      const a = t;
+      const b = t + len;
+      const vis = visibleAt((a + b) >> 1);
+      const fid = focusOf(a, b);
+      const all = frameShot(tl, vis.length ? vis : Object.keys(tl.by), (a + b) >> 1, 1.12, 1);
+      let c0 = all;
+      let c1 = all;
+      const style = fid ? 1 : i % 4;
+      if (style === 0) { c0 = { ...all, z: Math.max(1, all.z * 1.0) }; c1 = { ...all, z: Math.min(1.5, all.z * 1.17) }; }
+      else if (style === 1) {
+        const id = fid ?? vis[i % Math.max(1, vis.length)];
+        const f1 = id ? frameShot(tl, [id], (a + b) >> 1, 1.3, 1) : all;
+        const f0 = id ? frameShot(tl, [id], a, 1.18, 1) : all;
+        c0 = f0; c1 = { ...f1, z: Math.min(1.45, f1.z * 1.04) };
+      } else if (style === 2) {
+        const sp = (tl.scene.bounds.x1 - tl.scene.bounds.x0) * 0.1 * (i % 2 ? 1 : -1);
+        const z = Math.max(1.1, all.z * 1.08);
+        const lim = (x: number) => clamp(x, tl.scene.bounds.x0 + 960 / z - 60, tl.scene.bounds.x1 - 960 / z + 60);
+        c0 = { ...all, z, cx: lim(all.cx - sp) }; c1 = { ...all, z, cx: lim(all.cx + sp) };
+      } else { c0 = { ...all, z: Math.min(1.45, all.z * 1.2) }; c1 = { ...all, z: Math.max(1, all.z * 1.0) }; }
+      out.push({ a, b, c0, c1 });
+      t = b;
+      i++;
+    }
+    return out;
+  };
+  const seq: Seg[] = [];
+  let cursor = 0;
+  let gi = 0;
+  for (const s of shots) {
+    const a = Math.max(s.a, cursor + 8);
+    const b = Math.max(s.b, a + 10);
+    if (a - cursor > 60) seq.push(...gapSegs(cursor + 12, a - 12, gi++));
+    const c = frameShot(tl, s.ids, Math.round((a + b) / 2), s.solo, s.mul);
+    seq.push({ a, b, c0: c, c1: c });
+    cursor = b;
   }
-  keys.push({ f: Math.max(last + 20, tl.duration - 50), ...wide, z: 1.04 });
+  if (tl.duration - 50 - cursor > 60) seq.push(...gapSegs(cursor + 12, tl.duration - 50, gi++));
+  for (const q of seq) {
+    keys.push({ f: q.a, ...q.c0 });
+    keys.push({ f: q.b, ...q.c1 });
+  }
+  keys.push({ f: Math.max(cursor + 20, tl.duration - 50), ...wide, z: 1.04 });
   keys.push({ f: tl.duration, ...wide, z: 1.07 });
   const out: CamKey[] = [];
   for (const k of keys) {

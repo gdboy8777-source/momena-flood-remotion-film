@@ -161,6 +161,8 @@ export interface AudioCues {
   cues: { start: number; end: number }[];
   durationFrames: number;
   src?: string;
+  /** per-frame loudness of the real narration for this clip (base-36 char per frame) – drives lip-sync */
+  voice?: string;
 }
 export interface CompileOpts {
   audio?: AudioCues;
@@ -375,13 +377,13 @@ export function compile(storyKey: string, seed: number, opts: CompileOpts = {}):
     return null;
   };
 
-  const buildMove = (who: string, path: Pt[], t0: number, floatsFrom: boolean, floatsTo: boolean, wait: number): MoveRec => {
+  const buildMove = (who: string, path: Pt[], t0: number, floatsFrom: boolean, floatsTo: boolean, wait: number, boost = 1): MoveRec => {
     const d = D[who];
     const p = prof[who];
     const a = path[0];
     const b = path[path.length - 1];
     const sMin = Math.min(sc(who, a), sc(who, b));
-    const geo: MoveGeo = makeGeo(path, t0 + 6, 6.2 * sMin * p.speed);
+    const geo: MoveGeo = makeGeo(path, t0 + 6, 6.2 * sMin * p.speed * boost);
     const lat = (q: Pt) => (20 * d.w + 8) * sc(who, q);
     const { steps, M } = planSteps(geo, lat, 62 * d.leg * p.stepScale * sMin, p.leadFoot);
     return { who, kind: "walk", f0: t0, f1: Math.ceil(geo.t0 + geo.T), from: a, to: b, fromFloats: floatsFrom, floats: floatsTo, geo, steps, M, wait };
@@ -449,6 +451,18 @@ export function compile(storyKey: string, seed: number, opts: CompileOpts = {}):
       return tt + 20;
     }
     let mv = best.mv;
+    // audio is the master clock: if this walk would still be going when the next spoken line starts, walk briskly instead of arriving late
+    if (!best.conf && audio) {
+      const dl = (audio.cues[cueIdx]?.start ?? Infinity) - 6;
+      if (Number.isFinite(dl) && mv.f1 > dl && mv.geo) {
+        const need = (mv.f1 - (mv.geo.t0 - 0)) / Math.max(12, dl - mv.geo.t0);
+        const boost = clamp(need, 1, 1.9);
+        if (boost > 1.04) {
+          const fast = buildMove(who, mv.geo.path, mv.f0, s.floats, floatsDest, mv.wait, boost);
+          if (!firstConflict(who, fast)) mv = fast;
+        }
+      }
+    }
     if (best.conf) {
       // no safe route: stop before the obstacle and wait, and let the validator report it
       const c = best.conf;
@@ -955,6 +969,13 @@ export function compile(storyKey: string, seed: number, opts: CompileOpts = {}):
           return doA(x, t);
         });
         movers.forEach((m) => pending.delete(m));
+        // the voice is the clock: slow side-business (writing, looking, handing over…) must not hold the next sentence back
+        const speechIdx = a.actions.map((x, i) => (x.t === "narrate" || x.t === "say" ? i : -1)).filter((i) => i >= 0);
+        if (audio && speechIdx.length) {
+          const sEnd = Math.max(t, ...speechIdx.map((i) => ends[i]));
+          const rest = a.actions.map((x, i) => (speechIdx.includes(i) ? 0 : x.t === "walk" || x.t === "enter" ? ends[i] : Math.min(ends[i], sEnd + 10)));
+          return Math.max(sEnd, ...rest);
+        }
         return Math.max(t, ...ends);
       }
       case "seq": {

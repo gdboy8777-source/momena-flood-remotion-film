@@ -1,6 +1,6 @@
 import type { Action, Emotion, GestureName, PropKind, RoleSlot, Story } from "../engine/types";
 import { STORY_BY_KEY } from "../engine/stories";
-import { alignCues } from "../engine/audio";
+import { alignItems, voiceSlice } from "./sync";
 import type { AudioCues } from "../engine/timeline";
 import { SCENES } from "../engine/scenes";
 import data from "./data/paras.json";
@@ -16,10 +16,43 @@ const SENT = /[^।?!…]+[।?!…]*/g;
 const VERB = /(কইলো|কইলাম|কইল|কইছিল|কইছিলাম|কইতাছিল|বলল|জিগাইলাম|জিগাইল)\s*[,،]\s*/;
 const len = (s: string) => Math.max(6, [...s.replace(/\s/g, "")].length);
 
+const EMO_WORDS: [RegExp, Emotion][] = [
+  [/কান্দ|কাঁদ|চোখে পানি|দুঃখ|কষ্ট|মরে|হারাই|ক্ষতি|একা/, "sad"],
+  [/ভয়|আতঙ্ক|বজ্র|ঝড়|অন্ধকার|ডুব|বিপদ|চিন্তা|ঘাবড়/, "worried"],
+  [/হাস|খুশি|আনন্দ|সুন্দর|ভালো/, "happy"],
+  [/অবাক|থমকে|চমকে|হঠাৎ|কী করে/, "surprised"],
+  [/রাগ|ধমক|চিল্লা|বিরক্ত|ধানচোর/, "irritated"],
+  [/ক্লান্ত|ঘুম|সারারাত|হাঁপা/, "tired"],
+];
+const KINDS = ["nod", "sigh", "tilt", "shake", "nod", "tilt"] as const;
+
 class K {
   items: Item[] = [];
+  roles: string[] = [];
+  n = 0;
+  /** no beat is ever "just narration over a statue": add motivated acting – feelings from the words, glances, reactions */
+  auto = (para: number, text: string): Action[] => {
+    const ids = this.roles;
+    if (!ids.length) return [];
+    const h = para * 7 + this.n++ * 13;
+    const who = ids[h % ids.length];
+    const out: Action[] = [];
+    const hit = EMO_WORDS.find(([re]) => re.test(text));
+    if (hit) out.push(emo(who, hit[1]));
+    if (ids.length > 1) {
+      let o = ids[(h + 1 + ((h >> 2) % (ids.length - 1))) % ids.length];
+      if (o === who) o = ids[(ids.indexOf(who) + 1) % ids.length];
+      out.push(look(who, o, 44 + (h % 5) * 12));
+      if (h % 3 !== 0) out.push(later(24 + (h % 4) * 10, look(o, who, 40 + (h % 3) * 14)));
+      const o2 = ids[(h + 3) % ids.length];
+      if (o2 !== who && o2 !== o && hit) out.push(emo(o2, hit[1]));
+    }
+    if (h % 2 === 0 || hit) out.push(later(18 + (h % 6) * 8, react(ids[(h + 2) % ids.length], KINDS[(h >> 1) % KINDS.length], 36)));
+    return out;
+  };
   nar_ = (para: number, text: string, acts: Action[]): Action => {
     this.items.push({ para, w: len(text) });
+    if (!acts.length) acts = this.auto(para, text);
     const n: Action = { t: "narrate", text };
     return acts.length ? { t: "par", actions: [n, ...acts] } : n;
   };
@@ -155,7 +188,7 @@ export const CLIPS: ClipDef[] = [
       k.say(4, "abba", ["roni", "momena"], { emo: "worried" }, [walk("abba", "steps-bottom")]),
       k.say(5, "roni", "abba", { emo: "tired" }),
       k.say(6, "momena", "abba", { emo: "worried" }, [emo("sohel", "sad")]),
-      k.nar(7, look("abba", "amma", 40), later(26, walk("amma", "steps-bottom"))),
+      k.nar(7, look("abba", "amma", 40), later(26, walk("amma", { near: "abba", gap: 150 }))),
       k.nar(8, look("narrator", "momena", 150), emo("narrator", "suspicious")),
     ].flat(),
   },
@@ -272,7 +305,7 @@ export const CLIPS: ClipDef[] = [
       k.say(57, "momena", "roni", { emo: "happy" }),
       k.nar(58, look("narrator", "momena", 100), emo("narrator", "irritated")),
       k.say(59, "narrator", "momena", { emo: "grumpy", g: "point" }),
-      k.nar(60, look("momena", "narrator", 90), later(100, walk("sohel", "exit-R")), later(140, walk("momena", "exit-R"))),
+      k.nar(60, look("momena", "narrator", 90), later(100, walk("sohel", "exit-R")), later(150, walk("momena", "exit-L"))),
       k.nar(61, look("sohel", "roni", 60), look("roni", "sohel", 90)),
       k.nar(62, emo("roni", "sad")),
     ].flat(),
@@ -431,12 +464,12 @@ export const CLIPS: ClipDef[] = [
     scene: "school-roof",
     from: 132,
     to: 135,
-    roles: roofCrew(),
+    roles: roofCrew().map((r) => (r.id === "narrator" ? R("narrator", "m7") : r)),
     amb: ["rain-low", "water", "wind", "splash-soft"],
     beats: (k) => {
       const talk = [k.nar(132), k.nar(133, emo("roni", "worried")), k.say(134, "roni", "narrator", { emo: "worried" }), k.say(135, "narrator", "roni", { emo: "neutral", g: "open" })].flat();
       const order: [string, string][] = [["care", "m6"], ["kid1", "n5"], ["preg", "m5"], ["sisB", "n4"], ["kid2", "m4"], ["sisA", "n3"], ["sohel", "m3"], ["rwife", "n2"], ["momena", "m2"], ["rahim", "n1"], ["kid3", "m1"]];
-      const board = order.map(([w, sp], i) => later(i * 42, walk(w, sp)));
+      const board = order.map(([w, sp], i) => later(i * 16, walk(w, sp)));
       return [{ t: "par", actions: [{ t: "seq", actions: talk }, ...board] } as Action];
     },
   },
@@ -498,8 +531,8 @@ export const CLIPS: ClipDef[] = [
     beats: (k) => [
       k.nar(153, look("narrator", "yard", 120)),
       k.nar(154, emo("narrator", "tired")),
-      k.nar(155, look("abba", "narrator", 60)),
-      k.say(156, "abba", "narrator", { emo: "neutral" }, [walk("narrator", "almirah")]),
+      k.nar(155, look("abba", "narrator", 60), walk("narrator", "almirah")),
+      k.say(156, "abba", "narrator", { emo: "neutral" }),
       k.nar(157, walk("narrator", "table-seat"), later(70, give("narrator", "abba", "notebook"))),
       k.nar(158, look("abba", "yard", 60)),
       k.nar(159, emo("abba", "neutral")),
@@ -595,8 +628,8 @@ export const CLIPS: ClipDef[] = [
     amb: ["birds-day", "wind", "rustle"],
     beats: (k) => [
       k.nar(208),
-      k.nar(209, write("abba", 160)),
-      k.nar(210, enter("momena", "right", "bund-A"), enter("sohel", "left", "sacks")),
+      k.nar(209, write("abba", 160), enter("momena", "right", "bund-A"), later(30, enter("sohel", "left", "sacks"))),
+      k.nar(210, look("abba", "momena", 70), later(60, emo("momena", "happy"))),
       k.nar(211, emo("sohel", "happy")),
       k.say(212, "narrator", "sohel", { emo: "happy" }, [enter("narrator", "left", { near: "sohel", gap: 200 })]),
       k.say(213, "sohel", "narrator", { emo: "happy", g: "count" }),
@@ -731,6 +764,7 @@ export function buildFilm(): { clips: FilmClip[]; frames: number } {
     const f0 = sec(t0);
     const f1 = i + 1 < CLIPS.length ? sec(t1) : sec(endT);
     const k = new K();
+    k.roles = def.roles.filter((r) => !r.hidden).map((r) => r.id);
     const beats = def.beats(k);
     // per paragraph: distribute its items over that paragraph's own speech segments
     const cues: { start: number; end: number }[] = [];
@@ -742,8 +776,7 @@ export function buildFilm(): { clips: FilmClip[]; frames: number } {
     });
     order.forEach((p) => {
       const items = byPara.get(p)!;
-      const segs = PARAS[p].segs.map(([s, e]) => ({ s, e }));
-      const c = alignCues(segs.length ? segs : [{ s: PARAS[p].s, e: PARAS[p].e }], items.map((x) => x.w), PARAS[p].e);
+      const c = alignItems(PARAS[p].s, PARAS[p].e, items.map((x) => x.w));
       c.forEach((q, qi) => {
         if (!items[qi].skip) cues.push({ start: Math.max(0, q.start - f0), end: Math.max(6, q.end - f0) });
       });
@@ -759,7 +792,7 @@ export function buildFilm(): { clips: FilmClip[]; frames: number } {
       beats,
     };
     STORY_BY_KEY[key] = story;
-    clips.push({ def, key, start: f0, frames: f1 - f0, audio: { cues, durationFrames: f1 - f0 }, tsec: t0 });
+    clips.push({ def, key, start: f0, frames: f1 - f0, audio: { cues, durationFrames: f1 - f0, voice: voiceSlice(f0, f1 - f0) }, tsec: t0 });
   });
   return { clips, frames: sec(endT) };
 }

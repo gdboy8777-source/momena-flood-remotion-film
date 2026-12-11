@@ -77,7 +77,7 @@ const Mouth: React.FC<{ a: ActorFrame; f: number }> = ({ a, f }) => {
       </g>
     );
   }
-  const open = 0.85 + fc.o * 0.3;
+  const open = (0.85 + fc.o * 0.3) * (mouth.amp || 0.9);
   switch (mouth.shape) {
     case "A": {
       const cid = `am-${a.id}`;
@@ -97,10 +97,10 @@ const Mouth: React.FC<{ a: ActorFrame; f: number }> = ({ a, f }) => {
     case "O":
       return <ellipse rx={10} ry={12 * open} fill={dark} stroke={INK} strokeWidth={4} />;
     case "E":
-      return <path d="M -22,0 Q 0,14 22,0 Q 0,-4 -22,0 Z" fill={dark} stroke={INK} strokeWidth={4} strokeLinejoin="round" />;
+      return <path transform={`scale(1,${0.55 + 0.45 * (mouth.amp || 0.9)})`} d="M -22,0 Q 0,14 22,0 Q 0,-4 -22,0 Z" fill={dark} stroke={INK} strokeWidth={4} strokeLinejoin="round" />;
     case "teeth":
       return (
-        <g>
+        <g transform={`scale(1,${0.55 + 0.45 * (mouth.amp || 0.9)})`}>
           <path d="M -21,-2 Q 0,18 21,-2 Q 0,-6 -21,-2 Z" fill={dark} stroke={INK} strokeWidth={4} strokeLinejoin="round" />
           <path d="M -15,-1 Q 0,-4 15,-1 L 13,4 Q 0,2 -13,4 Z" fill="#fffdf6" />
         </g>

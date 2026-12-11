@@ -306,7 +306,7 @@ export interface ActorFrame {
   fc: Face;
   emo: Emotion;
   blink: number;
-  mouth: { shape: MouthShape; speaking: boolean };
+  mouth: { shape: MouthShape; speaking: boolean; amp: number };
   chew: number;
   swallow: number;
   laugh: boolean;
@@ -555,6 +555,31 @@ export function fitPelvis(d: Dims, P0: number, feet: { L: FootView; R: FootView 
   return P;
 }
 
+// ── real-voice helpers (lip-sync) ──
+const voiceAt = (vo: string, f: number): number => {
+  if (f < 0 || f >= vo.length) return 0;
+  const c = vo.charCodeAt(f);
+  return (c <= 57 ? c - 48 : c - 87) / 35;
+};
+const lineVoiceCache = new WeakMap<object, Map<number, { cum: Float32Array; total: number }>>();
+function lineVoice(tl: Timeline, line: { id: number; start: number; end: number }, vo: string) {
+  let m = lineVoiceCache.get(tl);
+  if (!m) lineVoiceCache.set(tl, (m = new Map()));
+  let r = m.get(line.id);
+  if (!r) {
+    const n = Math.max(1, line.end - line.start + 1);
+    const cum = new Float32Array(n);
+    let acc = 0;
+    for (let i = 0; i < n; i++) {
+      acc += voiceAt(vo, line.start + i) > 0.1 ? 1 : 0;
+      cum[i] = acc;
+    }
+    r = { cum, total: acc };
+    m.set(line.id, r);
+  }
+  return r;
+}
+
 export function actorFrame(tl: Timeline, id: string, f: number): ActorFrame {
   const cm = tl.cast.find((c) => c.id === id)!;
   const spec = cm.spec;
@@ -577,11 +602,26 @@ export function actorFrame(tl: Timeline, id: string, f: number): ActorFrame {
   const { face: fc, emo } = faceAt(tl, id, f);
   const react = reactAt(tl, id, f);
   const line = tl.lines.find((l) => l.who === id && f >= l.start && f <= l.end);
-  let mouth: { shape: MouthShape; speaking: boolean } = { shape: "closed", speaking: false };
+  let mouth: { shape: MouthShape; speaking: boolean; amp: number } = { shape: "closed", speaking: false, amp: 0 };
   if (line) {
-    const u = (f - line.start) / Math.max(1, line.end - line.start);
-    const idx = clamp(Math.floor(u * line.visemes.length), 0, line.visemes.length - 1);
-    mouth = { shape: line.visemes[idx], speaking: true };
+    const vo = tl.audio?.voice;
+    if (vo && line.cue) {
+      // TRUE lip-sync: the mouth follows the real loudness of the narration at this exact frame
+      const lv = lineVoice(tl, line, vo);
+      const amp = voiceAt(vo, f);
+      const sm = Math.max(amp, voiceAt(vo, f - 1) * 0.8);
+      if (sm > 0.1) {
+        // viseme advances with the *voiced* share of the line (silences do not eat the vowels)
+        const k = clamp(f - line.start, 0, lv.cum.length - 1);
+        const u = lv.total ? lv.cum[k] / lv.total : 0;
+        const idx = clamp(Math.floor(u * line.visemes.length), 0, line.visemes.length - 1);
+        mouth = { shape: line.visemes[idx], speaking: true, amp: clamp(0.35 + sm * 1.1, 0.35, 1.25) };
+      }
+    } else {
+      const u = (f - line.start) / Math.max(1, line.end - line.start);
+      const idx = clamp(Math.floor(u * line.visemes.length), 0, line.visemes.length - 1);
+      mouth = { shape: line.visemes[idx], speaking: true, amp: 0.9 };
+    }
   }
   const env = (() => {
     const l = tl.lines.find((x) => x.who === id && f >= x.start - 4 && f <= x.end + 8);
@@ -631,7 +671,7 @@ export function actorFrame(tl: Timeline, id: string, f: number): ActorFrame {
   const bob = Math.sin(f / 4.3) * 2.2 * env + react.bounce;
   const head = { px, lean, turn: clamp(turn + react.shakeX * 0.01, -1, 1), tilt: tiltBase, nodY: react.nodY, bob, breath, shakeX: react.shakeX, eyeY: e.y, P: g.P, d, spec };
   const ar = armsOf(tl, id, f, g, d, bodyTurn, lean, faceSign, head, feet);
-  if (ar.mouthOpen) mouth = { shape: "A", speaking: true };
+  if (ar.mouthOpen) mouth = { shape: "A", speaking: true, amp: 0.9 };
   const nodY = react.nodY + ar.swallow * 4 - drinkTilt * 3;
   const holds: HoldView[] = holdsAt(tl, id, f).map((x) => ({ kind: x.kind, hand: x.hand, rot: x.hand === "both" ? 0 : ar.rot[x.hand] }));
   const lit = tl.events.some((ev) => ev.name === "candle" && f >= ev.f + 8);
