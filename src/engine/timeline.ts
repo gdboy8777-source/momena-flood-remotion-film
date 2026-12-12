@@ -163,6 +163,8 @@ export interface AudioCues {
   src?: string;
   /** per-frame loudness of the real narration for this clip (base-36 char per frame) – drives lip-sync */
   voice?: string;
+  /** Frame-local RMS envelope for mouth movement; cue estimation uses voice. */
+  mouthVoice?: string;
 }
 export interface CompileOpts {
   audio?: AudioCues;
@@ -671,6 +673,16 @@ export function compile(storyKey: string, seed: number, opts: CompileOpts = {}):
         }
         if (a.emo === "surprised") listeners.forEach((l, li) => by[l].reacts.push({ who: l, kind: "gasp", f0: start + 4 + prof[l].reactLatency + li * 3, f1: start + 26 + prof[l].reactLatency + li * 3 }));
         return end + 8;
+      }
+      case "gesture": {
+        if (!st[a.who]) return t;
+        const free = (["R", "L"] as Hand[]).find((hand) => !occupied(a.who).has(hand));
+        if (!free) {
+          issues.push({ level: "warn", msg: `${names[a.who]}-র অঙ্গভঙ্গির জন্য হাত খালি নেই` });
+          return t;
+        }
+        by[a.who].gests.push({ who: a.who, f0: t, f1: t + a.dur, g: a.g, hand: free, pointAt: a.pointAt, ph: 0, size: 1 });
+        return t;
       }
       case "emote":
         addEmo(a.who, t, a.emo);

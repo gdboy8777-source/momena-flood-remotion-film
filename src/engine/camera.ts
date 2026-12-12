@@ -93,7 +93,10 @@ function build(tl: Timeline, mul: Record<string, number>): CamKey[] {
     const b = Math.max(s.b, a + 10);
     if (a - cursor > 60) seq.push(...gapSegs(cursor + 12, a - 12, gi++));
     const c = frameShot(tl, s.ids, Math.round((a + b) / 2), s.solo, s.mul);
-    seq.push({ a, b, c0: c, c1: c });
+    // A restrained push keeps a long dialogue shot alive without abandoning
+    // the speaker/listener framing or cutting away mid-line.
+    const push = Math.min(0.05, Math.max(0, b - a - 60) / 6000);
+    seq.push({ a, b, c0: c, c1: { ...c, z: Math.min(1.5, c.z + push) } });
     cursor = b;
   }
   if (tl.duration - 50 - cursor > 60) seq.push(...gapSegs(cursor + 12, tl.duration - 50, gi++));
@@ -113,6 +116,36 @@ function build(tl: Timeline, mul: Record<string, number>): CamKey[] {
 }
 
 export function cameraAt(tl: Timeline, f: number) {
+  if (tl.story.key === "film-c01-boat-arrives") {
+    // Narrative-motivated shot progression: approach, passengers, the sick
+    // elder, mother and child, the exhausted rower, then the family on shore.
+    // Cues remain estimates derived from the recording's envelope.
+    const cue = (text: string, fallback: number) => tl.narr.find((n) => n.text.includes(text))?.f0 ?? fallback;
+    const keys = [
+      { f: 0, cx: 1120, cy: 590, z: 1.02 },
+      { f: cue("কারও কোলে", 274), cx: 1440, cy: 610, z: 1.12 },
+      { f: cue("বুইড়া মানুষ", 402), cx: 1330, cy: 650, z: 1.28 },
+      { f: cue("নৌকার এক কোনায়", 540), cx: 1510, cy: 610, z: 1.32 },
+      { f: cue("নৌকার বৈঠা হাতে", 630), cx: 1610, cy: 605, z: 1.30 },
+      { f: cue("আম্মা উঠানে", 837), cx: 1050, cy: 600, z: 1.06 },
+    ];
+    let i = 0;
+    while (i < keys.length - 1 && f >= keys[i + 1].f) i++;
+    if (!i) return { cx: keys[0].cx, cy: keys[0].cy, z: keys[0].z };
+    const a = keys[i - 1];
+    const b = keys[i];
+    const u = easeInOut(clamp((f - b.f) / 36, 0, 1));
+    return { cx: lerp(a.cx, b.cx, u), cy: lerp(a.cy, b.cy, u), z: lerp(a.z, b.z, u) };
+  }
+  // Keep the hazard and Momena in the same readable frame during the rescue.
+  if (["film-c17-bamboo-post", "film-c18-return-lesson"].includes(tl.story.key)) return { cx: 1130, cy: 590, z: 0.95 };
+  if (tl.story.key === "film-c16-boarding") return { cx: 800, cy: 590, z: 0.82 };
+  // Establish the whole school group rather than cutting the leftmost child.
+  if (tl.story.key === "film-c15-eleven") return { cx: 620, cy: 590, z: 0.95 };
+  if (tl.story.key === "film-c10-storm-begins") return { cx: 850, cy: 590, z: 0.95 };
+  // This four-person exchange needs the whole courtyard, including Sohel.
+  if (tl.story.key === "film-c08-the-book") return { cx: 1000, cy: 555, z: 1 };
+  if (tl.story.key === "film-c25-rowing-lesson") return { cx: 1000, cy: 550, z: 1 };
   const K = tl.camera;
   let i = 0;
   while (i < K.length - 2 && f >= K[i + 1].f) i++;

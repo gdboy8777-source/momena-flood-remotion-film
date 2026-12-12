@@ -371,7 +371,8 @@ export const PropArt: React.FC<{ kind: PropKind; lit?: boolean; f: number; floor
       );
     }
     case "oar": {
-      const len = Math.max(80, floorDy);
+      // Extend the blade beyond the gunwale so a stroke can reach the water.
+      const len = Math.max(160, floorDy + 110);
       return (
         <g>
           <line x1={0} y1={-130} x2={0} y2={len + 20} stroke="#8a5a38" strokeWidth={9} strokeLinecap="round" />
@@ -380,6 +381,15 @@ export const PropArt: React.FC<{ kind: PropKind; lit?: boolean; f: number; floor
         </g>
       );
     }
+    case "rice-bundle":
+      return (
+        <g transform="translate(0,10)">
+          <path d="M -9,0 Q -20,-15 -16,-23 Q -4,-18 0,-8 Q 6,-20 17,-24 Q 20,-14 10,0" fill="#b95c4d" stroke={INK} strokeWidth={4} />
+          <path d="M -10,-2 Q -48,10 -44,48 Q -36,79 0,82 Q 38,79 44,48 Q 48,12 10,-2 Z" fill="#d88976" stroke={INK} strokeWidth={4} />
+          <path d="M -39,24 Q 0,37 39,24 M -43,48 Q 0,59 43,48 M -19,4 Q -11,40 -15,76 M 14,4 Q 8,40 15,76" fill="none" stroke="#f2c6ac" strokeWidth={4} opacity={0.8} />
+          <path d="M -12,-1 Q 0,8 12,-1" fill="none" stroke={INK} strokeWidth={4} />
+        </g>
+      );
     case "bag":
       return (
         <g transform="translate(0,6)">
@@ -416,6 +426,31 @@ export const PropArt: React.FC<{ kind: PropKind; lit?: boolean; f: number; floor
               <ellipse cx={0} cy={-46} rx={2.5} ry={6} fill="#fff3b0" />
             </g>
           )}
+        </g>
+      );
+    case "rice-stalks":
+      return (
+        <g fill="none" strokeLinecap="round">
+          {[-18, -9, 0, 9, 18].map((x, i) => <g key={i}>
+            <path d={`M 0,30 Q ${x / 2},-20 ${x},-75`} stroke="#829245" strokeWidth={4} />
+            <path d={`M ${x},-75 q ${8 + i},-6 ${14},9 q -10,-4 -13,3 q 9,-1 12,8`} stroke="#d8b455" strokeWidth={5} />
+          </g>)}
+          <path d="M -10,12 Q 0,17 10,12" stroke="#ae7847" strokeWidth={4} />
+        </g>
+      );
+    case "sickle":
+      return (
+        <g transform="rotate(-18)">
+          <path d="M 0,5 L 0,48" stroke={INK} strokeWidth={15} strokeLinecap="round" />
+          <path d="M 0,5 L 0,48" stroke="#966438" strokeWidth={9} strokeLinecap="round" />
+          <path d="M -3,4 C -32,-6 -55,-30 -49,-66 C -39,-40 -24,-25 0,-22 Z" fill="#b9c6c9" stroke={INK} strokeWidth={4} strokeLinejoin="round" />
+        </g>
+      );
+    case "fabric":
+      return (
+        <g transform="translate(0,10)">
+          <path d="M -36,-4 Q -14,-15 4,-5 L 38,-12 L 34,42 Q 14,35 -2,44 L -38,35 Z" fill="#a7b9a7" stroke={INK} strokeWidth={4} />
+          <path d="M -13,-4 L -8,31 M -18,4 L 2,0 M -17,12 L 3,8 M -15,20 L 4,16" stroke="#765b62" strokeWidth={2.5} strokeDasharray="4 3" />
         </g>
       );
     case "fish":
@@ -742,7 +777,7 @@ export const CharacterView: React.FC<{ a: ActorFrame; f: number }> = ({ a, f }) 
   ) : null;
 
   return (
-    <g transform={`translate(${a.x},${a.y}) scale(${a.s})`}>
+    <g transform={`translate(${a.x},${a.y}) rotate(${a.visualRotate ?? 0}) scale(${a.s})`}>
       <ellipse cx={px} cy={4} rx={72 * d.w} ry={13} fill="rgba(110,52,72,0.18)" />
       <g transform={`translate(${hx},${hy}) scale(${d.head}) rotate(${a.tilt},0,100)`}>
         <HairBack a={a} />
@@ -775,12 +810,35 @@ export const CharacterView: React.FC<{ a: ActorFrame; f: number }> = ({ a, f }) 
         <Limb key={h} a={sh} j={r.joint} e={r.end} w={13 * Math.min(1.15, d.w)} c1={upperColor} c2={foreColor} />
       ))}
       {heldProps}
+      {a.wipeCloth && <path d={`M ${handsOut.R.x - 12},${handsOut.R.y - 8} q 14,-5 27,1 l -4,18 q -13,5 -26,-2 Z`} fill="#e6c2b6" stroke={INK} strokeWidth={2.5} />}
+      {a.wet && <g fill="#9cb9cd" opacity={0.8}>
+        {[0, 1, 2].map((i) => <ellipse key={i} cx={-28 + i * 27} cy={shY + 55 + ((f * 0.9 + i * 31) % 90)} rx={3} ry={6} />)}
+      </g>}
       {biteNode}
       {arms.map(({ h, r }) => (
         <circle key={"h" + h} cx={r.end.x} cy={r.end.y + 2} r={11.5} fill={skin} stroke={INK} strokeWidth={4} />
       ))}
+      {a.sorePalm && <circle cx={handsOut.L.x} cy={handsOut.L.y + 2} r={6} fill="#b8574d" opacity={0.85} />}
     </g>
   );
 };
 
 export { TORSO };
+
+/** Foreground hand and end of Momena's shawl while she dries Sohel's face. */
+export const CareOverlay: React.FC<{ mother: ActorFrame; child: ActorFrame; f: number }> = ({ mother, child, f }) => {
+  const sh = shoulderAt(mother.d, 1, mother.P, mother.bodyTurn, mother.lean);
+  const head = headXY(child);
+  const start = { x: mother.x + sh.x * mother.s, y: mother.y + sh.y * mother.s };
+  const end = {
+    x: child.x + (head.hx + 38 + 9 * Math.sin(f / 8)) * child.s,
+    y: child.y + (head.hy + 35 * child.d.head + 4 * Math.cos(f / 8)) * child.s,
+  };
+  const bend = { x: (start.x + end.x) / 2 + 25 * mother.s, y: (start.y + end.y) / 2 + 30 * mother.s };
+  const d = `M ${start.x},${start.y} Q ${bend.x},${bend.y} ${end.x},${end.y}`;
+  return <g>
+    <path d={d} fill="none" stroke={INK} strokeWidth={16 * mother.s} strokeLinecap="round" />
+    <path d={d} fill="none" stroke={mother.spec.skin} strokeWidth={10 * mother.s} strokeLinecap="round" />
+    <path d={`M ${end.x - 9},${end.y - 5} q 11,-7 22,1 l -3,12 q -10,4 -20,0 Z`} fill="#d8a59d" stroke={INK} strokeWidth={2} />
+  </g>;
+};

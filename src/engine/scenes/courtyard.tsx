@@ -193,9 +193,9 @@ const Front: SceneDef["Front"] = ({ ctx }) => {
   const f = ctx.f;
   return (
     <g opacity={0.95}>
-      <g transform={`translate(1860,1100)`}>
+      {!ctx.hideForegroundPlant && <g transform={`translate(1860,1100)`}>
         <BananaPlant x={0} y={40} s={1.4} f={f} ph={1} />
-      </g>
+      </g>}
     </g>
   );
 };
@@ -212,6 +212,8 @@ export const courtyard: SceneDef = {
     { id: "pidi", kind: "sit", x: 690, y: 895, seatH: 46, face: 1, why: "বারান্দার সামনে রোদে পিঁড়িতে বসে কাজ করছে", roles: ["elder", "family", "mother"] },
     { id: "door-step", kind: "stand", x: 585, y: 818, face: 1, why: "ঘরের দরজার সামনে, ভেতর থেকে বেরিয়েছে", roles: ["family", "mother", "elder", "kid"] },
     { id: "kitchen", kind: "stand", x: 1640, y: 830, face: -1, why: "রান্নাঘরের দরজায় – চুলায় কাজ করছিল", roles: ["family", "mother", "female"] },
+    { id: "yard-book", kind: "stand", x: 1250, y: 930, face: -1, why: "উঠানে কথা বলছে", roles: ["*"] },
+    { id: "yard-child", kind: "stand", x: 1530, y: 955, face: -1, why: "মায়ের পাশে", roles: ["*"] },
     { id: "yard-center", kind: "stand", x: 1020, y: 935, face: -1, why: "উঠানের মাঝখানে, সবার সামনে", roles: ["*"] },
     { id: "yard-right", kind: "stand", x: 1340, y: 950, face: -1, why: "উঠানের ডানদিকে গাছের ছায়ায়", roles: ["*"] },
   ],

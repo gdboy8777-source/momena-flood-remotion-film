@@ -1,12 +1,12 @@
 import voice from "./data/voice.json";
 
 // ───────────────────────────────────────────────────────────────────────────
-//  Voice-accurate timing.
+//  Estimated timing from the voice envelope.
 //  voice.json (scripts/analyze-audio.py) holds the REAL loudness of narration.wav for every video frame
 //  (base-36 char per frame, 0..35) plus a map of every audible pause ≥ 4 frames.
-//  • alignItems(): puts each script item (sentence / "he said" head / quote) on the real audio – boundaries snap to the
+//  • alignItems(): estimates each script item (sentence / "he said" head / quote) on the audio – boundaries snap to the
 //    narrator's actual breaths instead of being guessed from character counts.
-//  • voiceSlice(): per-frame loudness for one clip, used to drive every mouth (true lip-sync).
+//  • voiceSlice(): per-frame loudness for one clip, used to drive every mouth (amplitude-driven mouth animation).
 // ───────────────────────────────────────────────────────────────────────────
 const FPS = 30;
 const ENV: string = voice.env;
@@ -14,10 +14,12 @@ const PAUSES = voice.pauses as [number, number][];
 const VOICED = 0.06;
 
 export const envFrame = (f: number): number => {
-  const c = ENV.charCodeAt(Math.max(0, Math.min(ENV.length - 1, f)));
+  if (f < 0 || f >= ENV.length) return 0;
+  const c = ENV.charCodeAt(Math.floor(f));
   const v = c <= 57 ? c - 48 : c - 87;
   return v / 35;
 };
+export const mouthSlice = (f0: number, n: number): string => voice.mouthEnv.slice(Math.max(0, f0), Math.max(0, f0) + n).padEnd(n, "0");
 export const voiceSlice = (f0: number, n: number): string => ENV.slice(Math.max(0, f0), Math.max(0, f0) + n).padEnd(n, "0");
 
 /** first / last voiced frame inside [a,b] (frames); falls back to the bounds */
@@ -26,7 +28,7 @@ function trim(a: number, b: number): [number, number] {
   while (s < b && envFrame(s) < VOICED) s++;
   let e = b;
   while (e > s && envFrame(e) < VOICED) e--;
-  return [s, Math.max(e, s + 6)];
+  return [s, Math.min(b, Math.max(e, s))];
 }
 
 /**
@@ -62,13 +64,17 @@ export function alignItems(ps: number, pe: number, weights: number[]): { start: 
       if (prev !== undefined && mid <= prev + 8) continue;
       if (score > bestScore) { bestScore = score; best = mid; }
     }
-    bounds.push(best !== null ? Math.round(best) : guess);
+    // A long pause can attract several boundaries. Keep boundaries ordered and
+    // reserve at least one frame for each remaining item, even in short clips.
+    const previous = bounds.length ? bounds[bounds.length - 1] : a;
+    const max = b - (weights.length - 1 - i);
+    bounds.push(Math.max(previous + 1, Math.min(max, best !== null ? Math.round(best) : guess)));
   }
   const edges = [a, ...bounds, b];
   const out: { start: number; end: number }[] = [];
   for (let i = 0; i < weights.length; i++) {
-    const lo = i === 0 ? edges[i] : edges[i] + 1;
-    const hi = Math.max(lo + 8, edges[i + 1]);
+    const lo = edges[i];
+    const hi = Math.max(lo, edges[i + 1]);
     const [s, e] = trim(lo, hi);
     out.push({ start: s, end: e });
   }

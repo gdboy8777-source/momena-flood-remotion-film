@@ -23,6 +23,16 @@ sm = np.convolve(fr, [0.25, 0.5, 0.25], mode="same")
 env = np.clip(sm, 0, 1.0)
 chars = "0123456789abcdefghijklmnopqrstuvwxyz"
 s = "".join(chars[int(round(v * 35))] for v in env)
+# Separate, strictly frame-local mouth envelope. Unlike the pause detector above,
+# it uses no neighbouring frames, so silence does not inherit the previous
+# frame's voice and an onset is not borrowed from the future.
+mouth = []
+for f in range(nf):
+    a = int(f * sr / FPS); b = min(len(x), int((f + 1) * sr / FPS))
+    seg = x[a:b]
+    level = np.sqrt(np.mean(seg * seg)) if len(seg) else 0
+    v = np.clip((level - floor * 1.6) / (peak - floor * 1.6), 0, 1)
+    mouth.append(chars[int(round(v * 35))])
 # fine pauses: runs of >= 4 frames (≈0.13 s) where env < 0.06
 pauses = []
 f = 0
@@ -33,5 +43,5 @@ while f < nf:
         if g - f >= 4: pauses.append([round(f / FPS, 3), round(g / FPS, 3)])
         f = g
     else: f += 1
-json.dump({"fps": FPS, "frames": nf, "env": s, "pauses": pauses}, open("src/film/data/voice.json", "w"), separators=(",", ":"))
+json.dump({"fps": FPS, "frames": nf, "env": s, "mouthEnv": "".join(mouth), "pauses": pauses}, open("src/film/data/voice.json", "w"), separators=(",", ":"))
 print("frames", nf, "pauses", len(pauses), "floor", floor, "peak", peak, "voiced%", float((env > 0.1).mean()))

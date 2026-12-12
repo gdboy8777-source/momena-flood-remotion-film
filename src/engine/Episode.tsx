@@ -3,11 +3,12 @@ import { AbsoluteFill, Audio, Easing, interpolate, spring, useCurrentFrame } fro
 import { noise2D } from "@remotion/noise";
 import type { Pt } from "./types";
 import type { Timeline } from "./timeline";
-import { bubbleWindow, frameOf, FrameData } from "./perform";
+import { actorDepth, bubbleWindow, frameOf, FrameData } from "./perform";
 import { cameraAt } from "./camera";
-import { CharacterView, PropArt } from "./CharacterView";
+import { CareOverlay, CharacterView, PropArt } from "./CharacterView";
 import { depthScale } from "./skeleton";
 import { FONT } from "./fonts";
+import { LedgerInsert } from "./LedgerInsert";
 import { BUBBLE_FONT_PX, NAME_PX, PlacedBubble, layoutBubbles, textInset } from "./bubbles";
 import { FPS, H, W } from "./consts";
 
@@ -139,11 +140,16 @@ export const EpisodeFrame: React.FC<EpisodeProps & { f: number }> = ({ tl, f, ha
   const items: { key: string; y: number; node: React.ReactNode }[] = [
     ...scene.layers(fd.ctx).map((l) => ({ key: l.key, y: l.y, node: l.node })),
     ...surfaceItems,
+    ...(() => {
+      const mother = fd.actors.find((a) => a.id === "momena" && a.wipeCloth);
+      const child = fd.actors.find((a) => a.id === "sohel");
+      return mother && child ? [{ key: "wipe-child", y: mother.y + 2, node: <CareOverlay mother={mother} child={child} f={f} /> }] : [];
+    })(),
     ...fd.actors
       .filter((a) => a.visible)
       .map((a) => ({
         key: "actor-" + a.id,
-        y: a.y,
+        y: actorDepth(tl, fd.actors, a),
         node: (
           <g filter={boil ? `url(#${boilId})` : undefined}>
             <CharacterView a={a} f={f} />
@@ -229,6 +235,8 @@ export const EpisodeFrame: React.FC<EpisodeProps & { f: number }> = ({ tl, f, ha
             <rect width={W} height={H} filter="url(#grain-f)" />
           </svg>
         )}
+
+        <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} style={{ position: "absolute", left: 0, top: 0, pointerEvents: "none" }}><LedgerInsert tl={tl} f={f} /></svg>
 
         {layout && (
           <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} style={{ position: "absolute", left: 0, top: 0 }}>

@@ -1,6 +1,6 @@
 name: Render film
 on: { workflow_dispatch: {} }
-permissions: { contents: write }
+permissions: { contents: read }
 jobs:
   plan:
     runs-on: ubuntu-latest
@@ -70,8 +70,3 @@ jobs:
           ffmpeg -i Momena_Flood_Final.mp4 -af volumedetect -vn -f null - 2>&1 | grep -E "mean_volume|max_volume"
       - uses: actions/upload-artifact@v4
         with: { name: final-video, path: Momena_Flood_Final.mp4, retention-days: 30 }
-      - name: Publish release
-        env: { GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
-        run: |
-          gh release delete final-render -y --cleanup-tag || true
-          gh release create final-render Momena_Flood_Final.mp4 --title "Final render" --notes "Full 1920x1080 / 30fps render with narration, quiet SFX and BGM (~0.017 volume, 6x quieter)."

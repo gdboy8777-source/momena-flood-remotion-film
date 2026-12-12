@@ -168,12 +168,12 @@ const layers: SceneDef["layers"] = (ctx) => {
   const f = ctx.f;
   const dy = bob(f);
   return [
-    { key: "boat-back", y: DECK_Y + dy - 3, node: <Hull f={f} /> },
-    { key: "boat-front", y: DECK_Y + dy + 3, node: <Hull front f={f} /> },
+    { key: "boat-back", y: DECK_Y + dy - 3, node: <g transform={`translate(${ctx.boatDrift ?? 0},0)`}><Hull f={f} /></g> },
+    { key: "boat-front", y: DECK_Y + dy + 3, node: <g transform={`translate(${ctx.boatDrift ?? 0},0)`}><Hull front f={f} /></g> },
     {
       key: "rope",
       y: DECK_Y + dy + 4,
-      node: <path d={`M 1006,${DECK_Y + dy - 40} Q 1000,${DECK_Y - 10} 1004,780`} fill="none" stroke="#e8d9b8" strokeWidth={4} />,
+      node: (ctx.boatDrift ?? 0) < 1 ? <path d={`M 1006,${DECK_Y + dy - 40} Q 1000,${DECK_Y - 10} 1004,780`} fill="none" stroke="#e8d9b8" strokeWidth={4} /> : null,
     },
   ];
 };
@@ -201,7 +201,9 @@ export const ghat: SceneDef = {
     { id: "ghat-B", kind: "stand", x: 880, y: 864, face: 1, why: "ঘাটের শেষ ধাপে, নৌকায় ওঠার জন্য", roles: ["passenger", "passerby", "customer", "family", "kid"] },
     { id: "boat-stand", kind: "stand", x: 1130, y: DECK_Y, face: -1, why: "নিজের নৌকার গলুইয়ে দাঁড়িয়ে যাত্রী ডাকছে", roles: ["boatman"], floats: true },
     { id: "stern-sit", kind: "sit", x: 1470, y: DECK_Y, seatH: 54, face: -1, why: "নৌকার পাটাতনে বসে বৈঠা ধরে আছে", roles: ["boatman", "passenger", "customer"], floats: true },
+    { id: "mid-lesson", kind: "sit", x: 1370, y: DECK_Y, seatH: 54, face: -1, why: "নৌকায় বৈঠা শিখছে", roles: ["*"], floats: true },
     { id: "mid-sit", kind: "sit", x: 1280, y: DECK_Y, seatH: 54, face: -1, why: "নৌকার মাঝখানে যাত্রী হয়ে বসেছে", roles: ["passenger", "customer", "family", "kid"], floats: true },
+    { id: "bank-watch", kind: "stand", x: 360, y: 940, face: -1, why: "পাড় থেকে শিশুর নৌকা দেখছে", roles: ["*"] },
     { id: "bank-C", kind: "stand", x: 1300, y: 950, face: -1, why: "নদীর পাড়ে কাশবনের কাছে দাঁড়িয়ে নৌকা দেখছে", roles: ["*"] },
   ],
   blocked: [

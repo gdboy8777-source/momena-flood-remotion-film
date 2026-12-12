@@ -29,6 +29,11 @@ const yardSpots = (): Spot[] => {
     seat("b4", 1535, DECK + 6, -1),
     seat("b5", 1630, DECK - 6, 1),
     seat("b6", 1725, DECK + 6, -1),
+    seat("b7", 1230, DECK - 82, 1),
+    seat("b8", 1335, DECK - 82, 1),
+    seat("b9", 1440, DECK - 82, 1),
+    seat("b10", 1545, DECK - 82, 1),
+    seat("b11", 1650, DECK - 82, 1),
   ];
 };
 
@@ -38,7 +43,7 @@ const floodBack = (storm: boolean): SceneDef["Back"] =>
     const fl = ctx.flash;
     const P = storm
       ? { s0: "#121830", s1: "#2b3558", s2: "#4a5578", water0: "#3d4f68", water1: "#222e44", far: "#27364a", house: "#8a7660", roof: "#4f5c6c", mud: "#6e5a46" }
-      : { s0: "#7690b4", s1: "#c2c0b6", s2: "#f3dca6", water0: "#9fb4be", water1: "#5f7b90", far: "#6c8479", house: "#d2b68c", roof: "#8995a3", mud: "#a88f6c" };
+      : { s0: "#18233c", s1: "#384763", s2: "#8c7d82", water0: "#51667b", water1: "#253a50", far: "#374958", house: "#978a7c", roof: "#667485", mud: "#716c68" };
     return (
       <g>
         <defs>
@@ -57,8 +62,8 @@ const floodBack = (storm: boolean): SceneDef["Back"] =>
           </radialGradient>
         </defs>
         <rect x={-400} y={-300} width={2720} height={900} fill={`url(#fy-sky${storm ? "s" : "d"})`} />
-        {!storm && <circle cx={1650} cy={470} r={330} fill="url(#fy-dawn)" />}
-        {!storm && <circle cx={1650} cy={490} r={64} fill="#ffe7ae" stroke="#fff6d8" strokeWidth={3} />}
+        {!storm && <circle cx={1650} cy={580} r={240} fill="url(#fy-dawn)" opacity={0.22} />}
+
         {storm ? (
           <g>
             {[0, 1, 2, 3, 4].map((i) => (
@@ -150,12 +155,12 @@ const floodLayers = (storm: boolean): SceneDef["layers"] =>
     const dy = bob(f);
     const tilt = Math.sin(f / 30) * (storm ? 1.6 : 1);
     const out: Layer[] = [
-      { key: "boat-back", y: DECK + dy - 24, node: <CargoBoat cx={BOAT_CX} deck={DECK + dy} len={BOAT_LEN} f={f} tilt={tilt} lantern={storm} /> },
-      { key: "boat-front", y: DECK + dy + 28, node: <CargoBoat cx={BOAT_CX} deck={DECK + dy} len={BOAT_LEN} f={f} tilt={tilt} front /> },
+      { key: "boat-back", y: DECK + dy - 24, node: <g transform={`translate(${ctx.boatDrift ?? 0},0)`}><CargoBoat cx={BOAT_CX} deck={DECK + dy} len={BOAT_LEN} f={f} tilt={tilt} lantern={storm} /></g> },
+      { key: "boat-front", y: DECK + dy + 28, node: <g transform={`translate(${ctx.boatDrift ?? 0},0)`}><CargoBoat cx={BOAT_CX} deck={DECK + dy} len={BOAT_LEN} f={f} tilt={tilt} front /></g> },
       {
         key: "rope",
         y: DECK + dy + 30,
-        node: <path d={`M ${BOAT_CX - BOAT_LEN / 2 - 6},${DECK + dy - 50} Q 1180,${DECK + 60} 1096,${790}`} fill="none" stroke="#e8d9b8" strokeWidth={5} />,
+        node: (ctx.boatDrift ?? 0) < 1 ? <path d={`M ${BOAT_CX - BOAT_LEN / 2 - 6},${DECK + dy - 50} Q 1180,${DECK + 60} 1096,${790}`} fill="none" stroke="#e8d9b8" strokeWidth={5} /> : null,
       },
       {
         key: "water-front",
@@ -189,6 +194,7 @@ const floodFront = (storm: boolean): SceneDef["Front"] =>
     <g>
       {storm && <RainSheet f={ctx.f} n={190} opacity={0.5} seed="fyr" />}
       {storm && <rect x={0} y={0} width={1920} height={1080} fill="#e9f0ff" opacity={ctx.flash * 0.35} />}
+      {!storm && <rect x={-400} y={-300} width={2720} height={1600} fill="#142443" opacity={0.30} />}
       <g opacity={0.9}>
         <Grass x0={-40} x1={260} y={1060} n={9} f={ctx.f} seed="fyg" color={storm ? "#3c5a40" : "#5d8a4a"} hh={50} />
       </g>
@@ -234,10 +240,11 @@ const routeSpots = (school: boolean): Spot[] => {
     { id: "bow-2", kind: "stand", x: 1450, y: R_DECK + 4, face: 1, why: "গলুইয়ের কাছে দাঁড়িয়ে", roles: ["*"], floats: true },
     { id: "mid-stand", kind: "stand", x: 1120, y: R_DECK + 10, face: 1, why: "নৌকার মাঝখানে দাঁড়িয়ে", roles: ["*"], floats: true },
   ];
-  for (let k = 0; k < 7; k++) spots.push(seat(`m${k + 1}`, 790 + k * 96, R_DECK - 8, k % 2 ? -1 : 1));
+  for (let k = 0; k < 7; k++) spots.push(seat(`m${k + 1}`, 790 + k * 96, R_DECK - 65, k % 2 ? -1 : 1));
   for (let k = 0; k < 5; k++) spots.push(seat(`n${k + 1}`, 842 + k * 104, R_DECK + 14, k % 2 ? 1 : -1));
   if (school) {
-    for (let k = 0; k < 11; k++) spots.push({ id: `roof-${k + 1}`, kind: "stand", x: (k < 6 ? 40 : 95) + (k < 6 ? k : k - 6) * 108, y: k < 6 ? 826 : 868, face: 1, why: "স্কুলের ছাদে আটকে আছে", roles: ["*"] });
+    for (let k = 0; k < 11; k++) spots.push({ id: `roof-${k + 1}`, kind: "stand", x: (k < 6 ? -40 : 30) + (k < 6 ? k : k - 6) * 130, y: k < 6 ? 810 : 895, face: 1, why: "স্কুলের ছাদে আটকে আছে", roles: ["*"] });
+    spots.push({ id: "roof-point", kind: "stand", x: 670, y: 890, face: 1, why: "ছাদের কিনারায় পথ দেখাচ্ছে", roles: ["*"] });
     spots.push({ id: "roof-edge", kind: "stand", x: 600, y: 846, face: 1, why: "ছাদের কিনারায়", roles: ["*"] });
   }
   return spots;
@@ -251,10 +258,10 @@ const routeBack = (mode: RMode): SceneDef["Back"] =>
     const fl = ctx.flash;
     const night = mode !== "return";
     const speed = mode === "route" ? 5.5 : mode === "canal" ? 2.0 : mode === "school" ? 0.25 : 2.6;
-    const sc = f * speed;
+    const sc = (ctx.routeFrame ?? f) * speed;
     const wrap = (v: number, span: number) => ((v % span) + span) % span;
-    const sky = night ? (mode === "canal" ? ["#0f1830", "#1f3350", "#3b5470"] : ["#0e1429", "#232d4e", "#3c4a6c"]) : ["#3d4d78", "#a58aa0", "#f3c98c"];
-    const water = night ? (mode === "canal" ? ["#2f4e5e", "#15262f"] : ["#34475e", "#16202f"]) : ["#8a8fa8", "#47587a"];
+    const sky = night ? (mode === "canal" ? ["#0f1830", "#1f3350", "#3b5470"] : ["#0e1429", "#232d4e", "#3c4a6c"]) : ["#17243d", "#37455c", "#756d78"];
+    const water = night ? (mode === "canal" ? ["#2f4e5e", "#15262f"] : ["#34475e", "#16202f"]) : ["#53677c", "#263a51"];
     return (
       <g>
         <defs>
@@ -277,13 +284,7 @@ const routeBack = (mode: RMode): SceneDef["Back"] =>
             ))}
           </g>
         )}
-        {!night && (
-          <g>
-            <circle cx={1580} cy={520} r={300} fill="#ffe1a0" opacity={0.28} />
-            <circle cx={1580} cy={530} r={60} fill="#ffe9b6" />
-            <Birds f={f} y={260} n={5} speed={1.2} color="#3a2f40" />
-          </g>
-        )}
+        {!night && <circle cx={1580} cy={610} r={240} fill="#c9a1a1" opacity={0.09} />}
         <rect x={-400} y={470} width={2720} height={640} fill={`url(#rt-w-${mode})`} />
         {/* far flooded village, slowly scrolling */}
         <g transform={`translate(${-wrap(sc * 0.12, 190 * 15)},0)`}>
@@ -379,8 +380,13 @@ const routeLayers = (mode: RMode): SceneDef["layers"] =>
     const tilt = Math.sin(f / (mode === "route" ? 19 : 32)) * (mode === "route" ? 1.8 : 0.8);
     const night = mode !== "return";
     return [
-      { key: "boat-back", y: R_DECK + dy - 30, node: <CargoBoat cx={R_CX} deck={R_DECK + dy} len={R_LEN} f={f} tilt={tilt} lantern={night} /> },
-      { key: "boat-front", y: R_DECK + dy + 34, node: <CargoBoat cx={R_CX} deck={R_DECK + dy} len={R_LEN} f={f} tilt={tilt} front /> },
+      { key: "boat-back", y: R_DECK + dy - 30, node: <g transform={`translate(${ctx.boatDrift ?? 0},0)`}><CargoBoat cx={R_CX} deck={R_DECK + dy} len={R_LEN} f={f} tilt={tilt} lantern={night} /></g> },
+      { key: "hazard-post", y: R_DECK + dy + 38, node: ctx.boatHazard ? <g>
+        <path d="M 1685,952 L 1663,716 L 1680,700 L 1710,949 Z" fill="#c2a25d" stroke={INK} strokeWidth={6} />
+        <path d="M 1671,770 l 20,-3 M 1677,840 l 22,-3" stroke="#79673e" strokeWidth={6} />
+        <path d="M 1665,953 q 25,-14 50,0 M 1649,962 q 41,-13 80,2" fill="none" stroke="#e3eff4" strokeWidth={5} opacity={0.9} />
+      </g> : null },
+      { key: "boat-front", y: R_DECK + dy + 34, node: <g transform={`translate(${ctx.boatDrift ?? 0},0)`}><CargoBoat cx={R_CX} deck={R_DECK + dy} len={R_LEN} f={f} tilt={tilt} front /></g> },
       {
         key: "water-front",
         y: 1010,

@@ -42,6 +42,10 @@ export type PropKind =
   | "phone"
   | "book"
   | "stick"
+  | "sickle"
+  | "fabric"
+  | "rice-bundle"
+  | "rice-stalks"
   | "oar"
   | "candle"
   | "bag"
@@ -145,6 +149,10 @@ export interface SceneCtx {
   candle: number;
   flash: number;
   lightAt?: Pt;
+  boatDrift?: number;
+  boatHazard?: boolean;
+  routeFrame?: number;
+  hideForegroundPlant?: boolean;
 }
 
 export interface Layer {
@@ -201,6 +209,7 @@ export type Action =
       gap?: number;
     }
   | { t: "emote"; who: string; emo: Emotion }
+  | { t: "gesture"; who: string; g: GestureName; dur: number; pointAt?: string }
   | { t: "enter"; who: string; from: string; to: string | { near: string; gap?: number } }
   | { t: "walk"; who: string; to: string | { near: string; gap?: number } }
   | { t: "sit"; who: string; spot: string }

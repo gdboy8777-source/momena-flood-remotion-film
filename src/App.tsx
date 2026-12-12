@@ -1,11 +1,20 @@
 import { Player } from "@remotion/player";
+import { AbsoluteFill, Html5Audio } from "remotion";
+import { FONT } from "./engine/fonts";
 import { Film, FILM, FILM_FRAMES } from "./film/Film";
+
+const PreviewFilm = () => (
+  <AbsoluteFill>
+    <Film />
+    <Html5Audio src="./narration-preview.wav" />
+  </AbsoluteFill>
+);
 
 const REPO = "https://github.com/gdboy8777-source/momena-flood-remotion-film";
 
 export default function App() {
   return (
-    <div className="min-h-screen" style={{ background: "#120d1c", color: "#fbf3e4", fontFamily: "'Hind Siliguri', system-ui, sans-serif" }}>
+    <div className="min-h-screen" style={{ background: "#120d1c", color: "#fbf3e4", fontFamily: `${FONT}, system-ui, sans-serif` }}>
       <header className="max-w-6xl mx-auto px-6 pt-10 pb-6">
         <p className="text-sm tracking-widest" style={{ color: "#e3a83b" }}>REMOTION · REACT · SVG — ২ডি অ্যানিমেশন</p>
         <h1 className="text-3xl md:text-5xl font-bold mt-2">যে বিধবাকে ধানচোর বলছিলাম</h1>
@@ -13,9 +22,9 @@ export default function App() {
       </header>
       <main className="max-w-6xl mx-auto px-6 pb-16">
         <div className="rounded-2xl overflow-hidden" style={{ border: "4px solid #2b1d33", boxShadow: "0 12px 0 #2b1d33" }}>
-          <Player component={Film} durationInFrames={FILM_FRAMES} fps={30} compositionWidth={1920} compositionHeight={1080} controls style={{ width: "100%" }} acknowledgeRemotionLicense />
+          <Player component={PreviewFilm} durationInFrames={FILM_FRAMES} fps={30} compositionWidth={1920} compositionHeight={1080} controls style={{ width: "100%" }} acknowledgeRemotionLicense />
         </div>
-        <p className="mt-3 text-sm opacity-70">এই প্রিভিউতে অডিও নেই — সম্পূর্ণ ভিডিও (কণ্ঠ + হালকা পরিবেশের শব্দ + ১০ গুণ কম ভলিউমের ব্যাকগ্রাউন্ড মিউজিক) GitHub Actions-এ রেন্ডার হয়।</p>
+        <p className="mt-3 text-sm opacity-70">প্রিভিউতে মূল narration শোনা যাবে। পূর্ণ রেন্ডারে পরিবেশের শব্দ ও ব্যাকগ্রাউন্ড মিউজিক যোগ হয়। দৃশ্য ও সংলাপের সময় আনুমানিক; চূড়ান্ত lip-sync যাচাই প্রয়োজন।</p>
         <div className="grid md:grid-cols-3 gap-4 mt-8">
           <a href={REPO} className="rounded-xl p-5 block" style={{ background: "#2b1d33", border: "2px solid #e3a83b" }}>
             <b>GitHub রিপোজিটরি</b>

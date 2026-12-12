@@ -3,7 +3,7 @@ import type { Timeline, LineRec, NarrRec, MoveRec } from "./timeline";
 import { arcAt, footAt, sitFracAt, smooth01, trackPos } from "./nav";
 import { clamp, frand, lerp, lerpPt, pulse, ramp } from "./math";
 import { Dims, FACES, Face, PROP_INFO, SHIN, THIGH, depthScale, gestureOffset, headCenterY, mixFace, scaleFace, sitPelvis, standPelvis } from "./skeleton";
-import { FootView, mouthLocal, shoulderAt } from "./rig";
+import { FootView, headXY, mouthLocal, shoulderAt } from "./rig";
 import { empathyOf } from "./behaviour";
 import type { Profile } from "./profiles";
 
@@ -290,6 +290,11 @@ export interface HoldView {
 export interface ActorFrame {
   id: string;
   spec: CharSpec;
+  /** Shot-specific physical staging for the rescue opening. */
+  visualRotate?: number;
+  wet?: boolean;
+  sorePalm?: boolean;
+  wipeCloth?: boolean;
   d: Dims;
   prof: Profile;
   x: number;
@@ -604,12 +609,12 @@ export function actorFrame(tl: Timeline, id: string, f: number): ActorFrame {
   const line = tl.lines.find((l) => l.who === id && f >= l.start && f <= l.end);
   let mouth: { shape: MouthShape; speaking: boolean; amp: number } = { shape: "closed", speaking: false, amp: 0 };
   if (line) {
-    const vo = tl.audio?.voice;
+    const vo = tl.audio?.mouthVoice ?? tl.audio?.voice;
     if (vo && line.cue) {
-      // TRUE lip-sync: the mouth follows the real loudness of the narration at this exact frame
+      // Approximation: opening follows loudness; viseme timing is estimated from text, not phoneme-aligned.
       const lv = lineVoice(tl, line, vo);
       const amp = voiceAt(vo, f);
-      const sm = Math.max(amp, voiceAt(vo, f - 1) * 0.8);
+      const sm = amp; // frame-local audio, without a one-frame release lag
       if (sm > 0.1) {
         // viseme advances with the *voiced* share of the line (silences do not eat the vowels)
         const k = clamp(f - line.start, 0, lv.cum.length - 1);
@@ -763,9 +768,196 @@ export interface FrameData {
   props: ReturnType<typeof surfaceAt>;
 }
 
+export const hasLapChild = (tl: Timeline) => ["film-c01-boat-arrives", "film-c02-abba-asks", "film-c03-the-memory", "film-c13-torch-school"].includes(tl.story.key);
+
+export function actorDepth(tl: Timeline, actors: ActorFrame[], actor: ActorFrame): number {
+  if (actor.id === "sohel" && hasLapChild(tl)) return (actors.find((m) => m.id === "momena")?.y ?? actor.y) + 1;
+  if (actor.id === "rahim" && actor.visualRotate !== undefined) return actor.y + 80;
+  return actor.y;
+}
+
 export function frameOf(tl: Timeline, f: number): FrameData {
   const ctx = ctxAt(tl, f);
   const actors = tl.cast.map((c) => actorFrame(tl, c.id, f));
+  ctx.hideForegroundPlant = tl.story.key === "film-c29-small-fish";
+  if (tl.story.key === "film-c17-bamboo-post") {
+    const turn = tl.narr.find((n) => n.text.includes("নৌকাডা ঘুরাইল"));
+    const release = turn?.f0 ?? 569;
+    ctx.boatHazard = f >= 25 && f <= release + 45;
+    // The waterway pauses at the snag, then resumes when Roni turns the boat.
+    ctx.routeFrame = f < 55 ? f : f < release ? 55 : 55 + (f - release);
+    ctx.boatDrift = f < 55 ? 0 : f < 82 ? -10 * Math.sin((f - 55) / 3) * (1 - (f - 55) / 27) : f < release ? 0 : -90 * smooth01(clamp((f - release) / 70, 0, 1));
+  }
+  // Mother and child disembark together, at the same ground depth, rather
+  // than leaving the child apparently submerged behind the water foreground.
+  if (tl.story.key === "film-c19-dry-cloth") {
+    const mother = actors.find(a => a.id === "momena");
+    const child = actors.find(a => a.id === "sohel");
+    if (mother && child) { child.x = mother.x + 75; child.y = mother.y + 2; }
+    const narrator = actors.find(a => a.id === "narrator");
+    if (narrator) narrator.x -= 300;
+    const amma = actors.find(a => a.id === "amma");
+    if (amma) amma.x -= 140;
+  }
+  if (tl.story.key === "film-c10-storm-begins") {
+    const amma = actors.find(a => a.id === "amma");
+    if (amma) amma.x += 220;
+  }
+  // A confession is not a smiling reaction; keep the listener subdued.
+  if (tl.story.key === "film-c21-abba-confesses") {
+    const listener = actors.find(a => a.id === "narrator");
+    if (listener) { listener.fc.smile = Math.min(listener.fc.smile, -0.08); listener.fc.cheek = Math.min(listener.fc.cheek, 0.2); listener.laugh = false; }
+  }
+  // The boat approaches the flooded yard before tying up; occupants travel
+  // with the hull rather than sliding across it.
+  const opening = tl.story.key === "film-c01-boat-arrives";
+  if (opening) {
+    ctx.boatDrift = 230 * (1 - smooth01(clamp(f / 150, 0, 1)));
+    for (const a of actors) {
+      const spot = tl.cast.find((c) => c.id === a.id)?.spot ?? "";
+      if (a.id === "roni" || /^b(?:[1-9]|10|11)$/.test(spot)) a.x += ctx.boatDrift;
+    }
+  }
+  // Only the teaching shot departs the bank. Move hull and occupants as one
+  // unit from the narrated moment, without disturbing other ghat scenes.
+  const lessonCue = tl.story.key === "film-c25-rowing-lesson"
+    ? tl.narr.find((n) => n.text.includes("সোহেল দুই হাতে বৈঠা")) : undefined;
+  if (lessonCue) {
+    ctx.boatDrift = 170 * smooth01(clamp((f - lessonCue.f0 - 15) / 180, 0, 1));
+    for (const a of actors) if (a.id === "roni" || a.id === "sohel") a.x += ctx.boatDrift;
+  }
+  // School shelter is a crowded group in the distance, not a stack of
+  // full-size faces. Keep the two boatmen at their original scale.
+  if (tl.scene.id === "school-roof") {
+    for (const a of actors) if (tl.cast.find((c) => c.id === a.id)?.spot.startsWith("roof-")) a.s *= tl.story.key === "film-c15-eleven" ? 0.57 : 0.68;
+  }
+  if (["film-c01-boat-arrives", "film-c02-abba-asks", "film-c03-the-memory"].includes(tl.story.key)) {
+    for (const a of actors) {
+      const spot = tl.cast.find((c) => c.id === a.id)?.spot ?? "";
+      if (/^b(?:[1-9]|10|11)$/.test(spot)) { a.s *= 0.74; a.wet = true; }
+      if (a.id === "roni") { a.wet = true; a.sorePalm = f >= 775; }
+      if (a.id === "rahim") {
+        // He is lying on the deck, not sitting upright as in the old shot.
+        a.x -= 100;
+        a.y -= 58;
+        a.visualRotate = 90 + Math.sin(f * 0.48) * 1.4;
+      }
+    }
+  }
+  // Stagger the two rows of passengers, retaining full-size rowers.
+  if (["film-c16b-boat-loaded", "film-c17-bamboo-post", "film-c18-return-lesson", "film-c27-the-night-she-led"].includes(tl.story.key)) {
+    for (const a of actors) {
+      const spot = tl.cast.find((c) => c.id === a.id)?.spot ?? "";
+      if (/^[mn][1-6]$/.test(spot)) a.s *= tl.story.key === "film-c16b-boat-loaded" ? 0.57 : 0.70;
+    }
+  }
+  // Compressed boarding montage: all eleven school passengers leave their
+  // actual roof positions in staggered succession and end in the same seats
+  // used by the following loaded-boat shot. The narration allows only 4.5s,
+  // so overlapping crossings convey time compression rather than real-time
+  // one-at-a-time boarding.
+  if (tl.story.key === "film-c16-boarding") {
+    const order = ["care", "rahim", "rwife", "preg", "sisB", "sisA", "kid2", "kid1", "momena", "sohel", "kid3"];
+    const back = ["care", "preg", "sisB", "kid2", "sisA", "kid1"];
+    const front = ["rahim", "rwife", "momena", "sohel", "kid3"];
+    for (const a of actors) {
+      const i = order.indexOf(a.id);
+      if (i < 0) continue;
+      const bi = back.indexOf(a.id), fi = front.indexOf(a.id);
+      const start = 2 + i * 7, end = start + 52;
+      const u = smooth01(clamp((f - start) / (end - start), 0, 1));
+      const from = tl.init[a.id].pos;
+      const targetX = bi >= 0 ? 815 + bi * 120 : 870 + fi * 120;
+      const targetY = (bi >= 0 ? 850 : (a.spec.age === "child" ? 850 : 920)) + (tl.scene.floatAt?.(f) ?? 0);
+      a.x = lerp(from.x, targetX, u);
+      a.y = lerp(from.y, targetY, u) - Math.sin(Math.PI * u) * 35;
+      // Roof scaling is already applied above; match the next shot's size.
+      const targetScale = a.s / 0.68 * 0.52;
+      a.s = lerp(a.s, targetScale, u);
+      const sitting = smooth01(clamp((u - 0.75) / 0.25, 0, 1));
+      a.sit = sitting;
+      a.P = lerp(standPelvis(a.d), sitPelvis(54 / a.s), sitting);
+      a.moving = u > 0 && u < 0.96;
+      a.walk = (f - start) * 0.28;
+      for (const side of ["L", "R"] as const) {
+        const foot = a.feet[side];
+        foot.x = side === "L" ? -24 : 24;
+        foot.y = -Math.max(0, Math.sin(a.walk + (side === "L" ? 0 : Math.PI))) * (a.moving ? 18 : 0);
+      }
+    }
+  }
+  // Seat the eleven passengers in two staggered depth rows. The layout is
+  // shared across the loaded boat, obstacle and return shots, so passengers
+  // do not jump between arbitrary positions at the cuts.
+  if (["film-c16b-boat-loaded", "film-c17-bamboo-post", "film-c18-return-lesson"].includes(tl.story.key)) {
+    const back = ["care", "preg", "sisB", "kid2", "sisA", "kid1"];
+    const front = ["rahim", "rwife", "momena", "sohel", "kid3"];
+    for (const a of actors) {
+      const bi = back.indexOf(a.id), fi = front.indexOf(a.id);
+      if (bi >= 0 || fi >= 0) {
+        a.x = bi >= 0 ? 815 + bi * 120 : 870 + fi * 120;
+        a.y = (bi >= 0 ? 850 : (a.spec.age === "child" ? 850 : 920)) + (tl.scene.floatAt?.(f) ?? 0);
+        a.s = a.s / (tl.story.key === "film-c16b-boat-loaded" ? 0.57 : 0.70) * 0.52;
+      }
+    }
+  }
+  if (tl.story.key === "film-c27-the-night-she-led") {
+    const group = ["rahim", "sisA", "momena", "sohel"];
+    for (const a of actors) {
+      const i = group.indexOf(a.id);
+      if (i >= 0) { a.x = 865 + i * 180; a.y = 918 + (tl.scene.floatAt?.(f) ?? 0); }
+    }
+  }
+  // Oar strokes are kept to travelling/teaching shots, rather than animating
+  // every prop in the film. The hand and blade swing together.
+  if (["night-route", "night-canal", "dawn-return"].includes(tl.scene.id) || tl.story.key === "film-c25-rowing-lesson" || (opening && f < 150)) {
+    for (const a of actors) {
+      const oar = a.holds.find((h) => h.kind === "oar");
+      if (!oar) continue;
+      const phase = (tl.story.key === "film-c17-bamboo-post" && ctx.boatHazard && (ctx.routeFrame ?? 0) === 55 ? 55 : f) / 22 + (a.id === "roni" ? 0 : 1.8);
+      oar.rot = 18 * Math.sin(phase);
+      const h = oar.hand === "L" ? "L" : "R";
+      a.arms[h] = { x: (h === "R" ? 48 : -48) + 18 * Math.sin(phase), y: 80 + 12 * Math.cos(phase) };
+      if (a.id === "sohel" && lessonCue && f >= lessonCue.f0) {
+        // The second hand grips the same shaft, lower than the first hand.
+        const other = h === "R" ? "L" : "R";
+        const gripShoulder = shoulderAt(a.d, h === "R" ? 1 : -1, a.P, a.bodyTurn, a.lean);
+        const otherShoulder = shoulderAt(a.d, other === "R" ? 1 : -1, a.P, a.bodyTurn, a.lean);
+        a.arms[other] = { x: gripShoulder.x + a.arms[h].x - otherShoulder.x, y: gripShoulder.y + a.arms[h].y + 28 - otherShoulder.y };
+      }
+    }
+  }
+  // The impact/release displacement belongs to the boat and every occupant.
+  if (tl.story.key === "film-c17-bamboo-post") {
+    for (const a of actors) a.x += ctx.boatDrift ?? 0;
+  }
+  // The narrated child is held by Momena in the opening and at first sight
+  // on the school shelter. Keep this attachment local to those shots; in
+  // later scenes Sohel must be able to walk independently.
+  if (hasLapChild(tl)) {
+    const mother = actors.find((a) => a.id === "momena");
+    const child = actors.find((a) => a.id === "sohel");
+    if (mother && child) {
+      child.x = mother.x + 30 * mother.s;
+      child.y = mother.y - 35 * mother.s;
+      child.s = mother.s * 0.61;
+      const pointing = tl.story.key === "film-c13-torch-school" && tl.narr.some((n) => n.text.includes("হাত দিয়া বাঁ পাশ") && f >= n.f0 && f <= n.f1);
+      if (pointing) mother.arms.L = { x: -135, y: -28 };
+      if (tl.story.key !== "film-c13-torch-school") {
+        mother.arms.L = { x: -5, y: 100 };
+        mother.arms.R = { x: -12, y: 100 };
+        const wiping = tl.story.key === "film-c02-abba-asks" && tl.narr.some((n) => n.text.includes("মুখ মুছাইতে") && f >= n.f0 && f <= n.f1);
+        if (wiping) {
+          const head = headXY(child);
+          const shoulder = shoulderAt(mother.d, 1, mother.P, mother.bodyTurn, mother.lean);
+          const targetX = child.x + (head.hx + 38 + 9 * Math.sin(f / 8)) * child.s;
+          const targetY = child.y + (head.hy + 35 * child.d.head + 4 * Math.cos(f / 8)) * child.s;
+          mother.arms.R = { x: (targetX - mother.x) / mother.s - shoulder.x, y: (targetY - mother.y) / mother.s - shoulder.y };
+          mother.wipeCloth = true;
+        }
+      }
+    }
+  }
   if (ctx.candle > 0.01) {
     for (const a of actors) {
       const c = a.holds.find((hd) => hd.kind === "candle");

@@ -408,6 +408,12 @@ const momenaBack: SceneDef["Back"] = ({ ctx }) => {
         })}
         <rect x={400} y={806} width={600} height={30} fill="#9a7f5e" stroke={INK} strokeWidth={SW} />
       </g>
+      {/* A small sewing table holds the mending when she stands. */}
+      <g>
+        <rect x={560} y={754} width={140} height={16} rx={3} fill="#986c43" stroke={INK} strokeWidth={4} />
+        <rect x={575} y={770} width={12} height={120} fill="#795435" stroke={INK} strokeWidth={3} />
+        <rect x={678} y={770} width={12} height={120} fill="#795435" stroke={INK} strokeWidth={3} />
+      </g>
       {/* clothes line with drying saris */}
       <line x1={90} y1={470} x2={420} y2={440} stroke={INK} strokeWidth={4} />
       <rect x={80} y={450} width={12} height={380} fill="#7a5a3c" stroke={INK} strokeWidth={4} />
@@ -472,7 +478,7 @@ export const momenaYard: SceneDef = {
     { x: 1520, y: 760, w: 110, h: 100 },
     { x: 980, y: 740, w: 40, h: 112 },
   ],
-  points: { door: { x: 620, y: 650 }, sky: { x: 900, y: 200 }, stove: { x: 1560, y: 760 } },
+  points: { door: { x: 620, y: 650 }, sky: { x: 900, y: 200 }, stove: { x: 1560, y: 760 }, "cloth-rest": { x: 630, y: 720 } },
   entrances: { right: { x: 2040, y: 970 }, left: { x: -120, y: 950 } },
   Back: momenaBack,
   layers: () => [],

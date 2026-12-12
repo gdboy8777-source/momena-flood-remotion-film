@@ -1,6 +1,6 @@
 import type { Action, Emotion, GestureName, PropKind, RoleSlot, Story } from "../engine/types";
 import { STORY_BY_KEY } from "../engine/stories";
-import { alignItems, voiceSlice } from "./sync";
+import { alignItems, voiceSlice, mouthSlice } from "./sync";
 import type { AudioCues } from "../engine/timeline";
 import { SCENES } from "../engine/scenes";
 import data from "./data/paras.json";
@@ -98,6 +98,7 @@ const ev = (name: "thunder" | "blackout" | "candle" | "lights" | "door-open" | "
 const write = (who: string, dur = 90): Action => ({ t: "write", who, dur });
 export const use = (who: string, kind: "drink" | "wipe" | "count"): Action => ({ t: "use", who, kind });
 const stand = (who: string): Action => ({ t: "stand", who });
+const gesture = (who: string, g: GestureName, dur: number, pointAt?: string): Action => ({ t: "gesture", who, g, dur, pointAt });
 
 const R = (id: string, spot: string, props: PropKind[] = [], hidden = false): RoleSlot => ({ id, pool: ["@" + id], spot, props, hidden });
 
@@ -116,7 +117,7 @@ export interface ClipDef {
 
 const roofCrew = (): RoleSlot[] => [
   R("roni", "bow", ["oar"]),
-  R("narrator", "bow-2", ["stick"]),
+  R("narrator", "bow-2", ["oar"]),
   R("care", "roof-6"),
   R("kid1", "roof-11"),
   R("preg", "roof-5"),
@@ -131,7 +132,7 @@ const roofCrew = (): RoleSlot[] => [
 ];
 const boatCrew = (): RoleSlot[] => [
   R("roni", "bow", ["oar"]),
-  R("narrator", "stern", ["stick"]),
+  R("narrator", "stern", ["oar"]),
   R("care", "m6"),
   R("kid1", "n5"),
   R("preg", "m5"),
@@ -154,6 +155,11 @@ const boatCrowd = (): RoleSlot[] => [
   R("rwife", "b2"),
   R("sisA", "b5"),
   R("kid1", "b6"),
+  R("care", "b7"),
+  R("preg", "b8"),
+  R("sisB", "b9"),
+  R("kid2", "b10"),
+  R("kid3", "b11"),
   R("amma", "yard-A"),
   R("abba", "v-door"),
   R("narrator", "v-low"),
@@ -172,7 +178,7 @@ export const CLIPS: ClipDef[] = [
     beats: (k) => [
       k.nar(0, look("amma", "boat", 90), look("narrator", "boat", 90), emo("roni", "tired")),
       k.sent(1, [emo("kid1", "worried"), emo("sisA", "worried")], [emo("rahim", "tired"), react("rahim", "sigh", 50)], [look("narrator", "momena", 60), emo("momena", "tired")], [emo("sohel", "tired")]),
-      k.sent(2, [emo("roni", "tired"), look("roni", "house", 50)], [react("roni", "sigh", 40)], [emo("roni", "sad")]),
+      k.sent(2, [emo("roni", "tired"), look("roni", "house", 50)], [react("roni", "sigh", 40)], [emo("roni", "sad"), gesture("roni", "fidget", 70)]),
       k.nar(3, look("amma", "roni", 60), later(70, look("amma", "momena", 70)), later(30, walk("abba", "v-edge"))),
     ].flat(),
   },
@@ -231,7 +237,7 @@ export const CLIPS: ClipDef[] = [
     scene: "paddy",
     from: 20,
     to: 31,
-    roles: [R("momena", "field-edge", ["stick"]), R("narrator", "bund-far", [], true)],
+    roles: [R("momena", "field-edge", ["sickle", "rice-stalks"]), R("narrator", "bund-far", [], true)],
     amb: ["birds-day", "wind", "rustle"],
     beats: (k) => [
       k.nar(20, enter("narrator", "right", "bund-B"), look("momena", "field", 60)),
@@ -245,7 +251,7 @@ export const CLIPS: ClipDef[] = [
       k.nar(28, emo("narrator", "irritated"), look("narrator", "momena", 50)),
       k.say(29, "narrator", "momena", { emo: "angry", g: "point" }),
       k.say(30, "momena", "narrator", { emo: "neutral" }),
-      k.nar(31, walk("narrator", "exit-R"), emo("narrator", "grumpy"), later(40, look("momena", "narrator", 100))),
+      k.nar(31, emo("narrator", "grumpy"), look("narrator", "field", 42), look("momena", "narrator", 50)),
     ].flat(),
   },
   {
@@ -286,7 +292,7 @@ export const CLIPS: ClipDef[] = [
       k.say(48, "roni", "narrator", { emo: "restrained-anger", g: "open" }),
       k.say(49, "narrator", "roni", { emo: "grumpy", g: "point", pointAt: "sohel" }),
       k.nar(50, emo("roni", "sad"), look("sohel", "roni", 60)),
-      k.nar(51, walk("roni", "lane-L"), later(10, walk("sohel", { near: "roni", gap: 120 }))),
+      k.nar(51, emo("roni", "sad"), look("roni", "sohel", 65), later(28, look("sohel", "roni", 55))),
     ].flat(),
   },
   {
@@ -297,13 +303,13 @@ export const CLIPS: ClipDef[] = [
     roles: [R("narrator", "pidi"), R("momena", "yard-right", ["book"], true), R("sohel", "yard-right", [], true), R("roni", "door-step", ["book"], true)],
     amb: ["birds-day", "hens"],
     beats: (k) => [
-      k.nar(52, enter("momena", "right", "yard-center"), later(12, enter("sohel", "right", { near: "momena", gap: 110 }))),
+      k.nar(52, enter("momena", "right", "yard-book"), later(12, enter("sohel", "right", "yard-child"))),
       k.say(53, "momena", "narrator", { emo: "neutral" }),
       k.say(54, "narrator", "momena", { emo: "irritated" }),
       k.say(55, "momena", "narrator", { emo: "neutral", g: "explain" }),
-      k.nar(56, enter("roni", "door", { near: "momena", gap: 170 }), later(70, give("roni", "momena", "book"))),
+      k.nar(56, enter("roni", "door", { near: "momena", gap: 360 }), later(70, give("roni", "momena", "book"))),
       k.say(57, "momena", "roni", { emo: "happy" }),
-      k.nar(58, look("narrator", "momena", 100), emo("narrator", "irritated")),
+      k.nar(58, stand("narrator"), walk("momena", "yard-right"), look("narrator", "momena", 100), emo("narrator", "irritated")),
       k.say(59, "narrator", "momena", { emo: "grumpy", g: "point" }),
       k.nar(60, look("momena", "narrator", 90), later(100, walk("sohel", "exit-R")), later(150, walk("momena", "exit-L"))),
       k.nar(61, look("sohel", "roni", 60), look("roni", "sohel", 90)),
@@ -343,7 +349,7 @@ export const CLIPS: ClipDef[] = [
     scene: "storm-night",
     from: 79,
     to: 88,
-    roles: [R("abba", "v-edge"), R("narrator", "v-door"), R("amma", "yard-A")],
+    roles: [R("abba", "v-edge"), R("narrator", "v-far"), R("amma", "yard-A")],
     amb: ["rain", "wind", "crickets-low"],
     sfx: [{ at: 1, n: "thunder" }, { at: 30, n: "thunder" }],
     beats: (k) => [
@@ -352,7 +358,7 @@ export const CLIPS: ClipDef[] = [
       k.nar(81, emo("narrator", "surprised")),
       k.say(82, "amma", ["abba", "narrator"], { emo: "worried", g: "open" }),
       k.nar(83, emo("abba", "surprised"), emo("narrator", "surprised")),
-      k.nar(84, walk("abba", "steps-bottom"), later(20, walk("narrator", { near: "abba", gap: 150 }))),
+      k.nar(84, walk("abba", "steps-bottom"), later(20, walk("narrator", { near: "abba", gap: 260 }))),
       k.nar(85, look("abba", "boat", 100), look("narrator", "boat", 100)),
       k.nar(86, ev("thunder")),
       k.say(87, "abba", "narrator", { emo: "worried" }),
@@ -364,7 +370,7 @@ export const CLIPS: ClipDef[] = [
     scene: "storm-night",
     from: 89,
     to: 107,
-    roles: [R("roni", "steps-bottom"), R("abba", "v-edge"), R("narrator", "v-door"), R("amma", "yard-B", [], true)],
+    roles: [R("roni", "steps-bottom"), R("abba", "v-edge"), R("narrator", "v-far"), R("amma", "yard-B", [], true)],
     amb: ["rain", "wind", "water"],
     sfx: [{ at: 20, n: "thunder" }, { at: 70, n: "thunder" }],
     beats: (k) => [
@@ -395,7 +401,7 @@ export const CLIPS: ClipDef[] = [
     scene: "night-route",
     from: 108,
     to: 113,
-    roles: [R("roni", "bow", ["oar"]), R("narrator", "stern", ["stick"])],
+    roles: [R("roni", "bow", ["oar"]), R("narrator", "stern", ["oar"])],
     amb: ["rain", "river-rush", "oar", "wind"],
     sfx: [{ at: 14, n: "thunder" }, { at: 20, n: "bump" }],
     beats: (k) => [
@@ -412,7 +418,7 @@ export const CLIPS: ClipDef[] = [
     scene: "school-roof",
     from: 114,
     to: 122,
-    roles: roofCrew(),
+    roles: roofCrew().map((r) => r.id === "momena" ? R("momena", "roof-point") : r.id === "care" ? R("care", "roof-2") : r),
     amb: ["rain", "river-rush", "wind"],
     sfx: [{ at: 8, n: "thunder" }],
     beats: (k) => [
@@ -421,7 +427,7 @@ export const CLIPS: ClipDef[] = [
       k.nar(116, look("narrator", "school", 100)),
       k.nar(117, look("narrator", "momena", 100), emo("momena", "worried")),
       k.say(118, "roni", "momena", { emo: "worried", g: "wave" }),
-      k.nar(119, look("momena", "canal", 100)),
+      k.nar(119, look("momena", "canal", 70), gesture("momena", "point", 100, "canal")),
       k.say(120, "momena", "roni", { emo: "worried", g: "point", pointAt: "canal" }),
       k.say(121, "narrator", "momena", { emo: "disbelief" }),
       k.say(122, "momena", "narrator", { emo: "worried", g: "explain" }),
@@ -432,7 +438,7 @@ export const CLIPS: ClipDef[] = [
     scene: "night-canal",
     from: 123,
     to: 127,
-    roles: [R("roni", "bow", ["oar"]), R("narrator", "stern", ["stick"])],
+    roles: [R("roni", "bow", ["oar"]), R("narrator", "stern", ["oar"])],
     amb: ["rain-low", "water", "oar", "crickets-low"],
     beats: (k) => [
       k.nar(123, look("roni", "narrator", 80), emo("narrator", "nervous")),
@@ -463,22 +469,32 @@ export const CLIPS: ClipDef[] = [
     id: "c16-boarding",
     scene: "school-roof",
     from: 132,
-    to: 135,
-    roles: roofCrew().map((r) => (r.id === "narrator" ? R("narrator", "m7") : r)),
+    to: 132,
+    roles: roofCrew().map((r) => (r.id === "narrator" ? R("narrator", "bow-2") : r)),
     amb: ["rain-low", "water", "wind", "splash-soft"],
-    beats: (k) => {
-      const talk = [k.nar(132), k.nar(133, emo("roni", "worried")), k.say(134, "roni", "narrator", { emo: "worried" }), k.say(135, "narrator", "roni", { emo: "neutral", g: "open" })].flat();
-      const order: [string, string][] = [["care", "m6"], ["kid1", "n5"], ["preg", "m5"], ["sisB", "n4"], ["kid2", "m4"], ["sisA", "n3"], ["sohel", "m3"], ["rwife", "n2"], ["momena", "m2"], ["rahim", "n1"], ["kid3", "m1"]];
-      const board = order.map(([w, sp], i) => later(i * 16, walk(w, sp)));
-      return [{ t: "par", actions: [{ t: "seq", actions: talk }, ...board] } as Action];
-    },
+    // The renderer stages a compressed, staggered crossing for all eleven
+    // passengers during this short narration, ending at the loaded-boat seats.
+    beats: (k) => k.nar(132, walk("care", "m1"), look("momena", "care", 85)),
+  },
+  {
+    id: "c16b-boat-loaded",
+    scene: "school-roof",
+    from: 133,
+    to: 135,
+    roles: boatCrew().map((r) => r.id === "care" ? R("care", "m1") : r.id === "kid3" ? R("kid3", "m6") : r),
+    amb: ["rain-low", "water", "wind", "splash-soft"],
+    beats: (k) => [
+      k.nar(133, emo("roni", "worried"), look("narrator", "boat", 60)),
+      k.say(134, "roni", "narrator", { emo: "worried" }),
+      k.say(135, "narrator", "roni", { emo: "neutral", g: "open" }),
+    ].flat(),
   },
   {
     id: "c17-bamboo-post",
     scene: "night-route",
     from: 136,
     to: 140,
-    roles: boatCrew(),
+    roles: boatCrew().map(r => r.id === "momena" ? R("momena", "n5") : r.id === "kid1" ? R("kid1", "m2") : r),
     amb: ["rain", "river-rush", "oar", "wind"],
     sfx: [{ at: 2, n: "bump" }, { at: 10, n: "thunder" }],
     beats: (k) => [
@@ -526,14 +542,14 @@ export const CLIPS: ClipDef[] = [
     from: 153,
     to: 169,
     title: "বন্যার পঞ্চম দিন",
-    roles: [R("abba", "chair"), R("narrator", "v-A", ["notebook"])],
+    roles: [R("abba", "chair"), R("narrator", "v-A")],
     amb: ["birds-day", "hookah", "wind"],
     beats: (k) => [
       k.nar(153, look("narrator", "yard", 120)),
       k.nar(154, emo("narrator", "tired")),
       k.nar(155, look("abba", "narrator", 60), walk("narrator", "almirah")),
       k.say(156, "abba", "narrator", { emo: "neutral" }),
-      k.nar(157, walk("narrator", "table-seat"), later(70, give("narrator", "abba", "notebook"))),
+      k.nar(157, { t: "seq", actions: [{ t: "take", who: "narrator", prop: "notebook", from: "almirah" }, give("narrator", "abba", "notebook")] }),
       k.nar(158, look("abba", "yard", 60)),
       k.nar(159, emo("abba", "neutral")),
       k.say(160, "abba", "narrator", { emo: "neutral", g: "talk" }),
@@ -553,7 +569,7 @@ export const CLIPS: ClipDef[] = [
     scene: "veranda",
     from: 170,
     to: 182,
-    roles: [R("abba", "chair"), R("narrator", "v-A")],
+    roles: [R("abba", "chair", ["notebook"]), R("narrator", "v-A")],
     amb: ["hookah", "birds-day", "wind"],
     beats: (k) => [
       k.say(170, "abba", "narrator", { emo: "sad", g: "talk" }),
@@ -577,14 +593,14 @@ export const CLIPS: ClipDef[] = [
     scene: "momena-yard",
     from: 183,
     to: 190,
-    roles: [R("momena", "stool"), R("abba", "gate-B", ["bag"]), R("narrator", "gate-A")],
+    roles: [R("momena", "stool", ["fabric"]), R("abba", "gate-B", ["rice-bundle"]), R("narrator", "gate-A")],
     amb: ["hens", "birds-day", "wind-soft"],
     beats: (k) => [
       k.nar(183, look("abba", "doorstep", 100)),
       k.say(184, "abba", "narrator", { emo: "neutral" }),
       k.nar(185, walk("abba", "yard-mid"), later(15, walk("narrator", "gate-B"))),
-      k.nar(186, emo("momena", "neutral")),
-      k.nar(187, stand("momena"), look("momena", "abba", 60)),
+      k.nar(186, emo("momena", "neutral"), gesture("momena", "fidget", 95)),
+      k.nar(187, { t: "seq", actions: [{ t: "put", who: "momena", prop: "fabric", at: "cloth-rest" }, stand("momena")] }, look("momena", "abba", 60)),
       k.say(188, "abba", "momena", { emo: "embarrassed" }),
       k.nar(189, emo("momena", "neutral")),
       k.say(190, "abba", "momena", { emo: "sad" }),
@@ -595,7 +611,7 @@ export const CLIPS: ClipDef[] = [
     scene: "momena-yard",
     from: 191,
     to: 207,
-    roles: [R("momena", "doorstep"), R("abba", "yard-mid", ["bag"]), R("narrator", "gate-B")],
+    roles: [R("momena", "doorstep"), R("abba", "yard-mid", ["rice-bundle"]), R("narrator", "gate-B")],
     amb: ["hens", "wind-soft"],
     beats: (k) => [
       k.say(191, "momena", "abba", { emo: "restrained-anger", g: "explain" }),
@@ -608,7 +624,7 @@ export const CLIPS: ClipDef[] = [
       k.say(198, "momena", "narrator", { emo: "sad", g: "open" }),
       k.nar(199, emo("narrator", "surprised")),
       k.say(200, "momena", ["abba", "narrator"], { emo: "restrained-anger", g: "chest" }),
-      k.nar(201, give("abba", "momena", "bag")),
+      k.nar(201, give("abba", "momena", "rice-bundle")),
       k.say(202, "abba", "momena", { emo: "sad" }),
       k.nar(203, look("momena", "abba", 60), emo("momena", "neutral")),
       k.say(204, "momena", "abba", { emo: "relieved", emo2: "restrained-anger", mix: 0.4 }),
@@ -630,7 +646,7 @@ export const CLIPS: ClipDef[] = [
       k.nar(208),
       k.nar(209, write("abba", 160), enter("momena", "right", "bund-A"), later(30, enter("sohel", "left", "sacks"))),
       k.nar(210, look("abba", "momena", 70), later(60, emo("momena", "happy"))),
-      k.nar(211, emo("sohel", "happy")),
+      k.nar(211, emo("sohel", "happy"), gesture("sohel", "count", 120)),
       k.say(212, "narrator", "sohel", { emo: "happy" }, [enter("narrator", "left", { near: "sohel", gap: 200 })]),
       k.say(213, "sohel", "narrator", { emo: "happy", g: "count" }),
       k.say(214, "narrator", "sohel", { emo: "laugh" }),
@@ -644,7 +660,7 @@ export const CLIPS: ClipDef[] = [
     scene: "ghat",
     from: 217,
     to: 235,
-    roles: [R("roni", "boat-stand", ["oar"]), R("sohel", "mid-sit"), R("momena", "bank-C"), R("narrator", "ghat-A", [], true)],
+    roles: [R("roni", "boat-stand", ["oar"]), R("sohel", "mid-lesson"), R("momena", "bank-watch"), R("narrator", "ghat-A", [], true)],
     amb: ["water-soft", "birds-eve", "wind-soft"],
     beats: (k) => [
       k.nar(217, look("momena", "boat", 150)),
@@ -677,9 +693,9 @@ export const CLIPS: ClipDef[] = [
     amb: ["birds-eve", "wind", "rustle"],
     beats: (k) => [
       k.nar(236, walk("narrator", "bund-C")),
-      k.nar(237, look("narrator", "field", 200)),
+      k.nar(237, look("narrator", "field", 200), gesture("narrator", "open", 85)),
       k.nar(238, emo("narrator", "sad")),
-      k.nar(239, emo("narrator", "embarrassed"), look("narrator", "sacks", 200)),
+      k.nar(239, emo("narrator", "sad"), look("narrator", "sacks", 200), gesture("narrator", "point", 90, "sacks")),
     ].flat(),
   },
   {
@@ -687,11 +703,11 @@ export const CLIPS: ClipDef[] = [
     scene: "night-canal",
     from: 240,
     to: 242,
-    roles: [R("roni", "bow", ["oar"]), R("narrator", "stern", ["stick"]), R("momena", "m3"), R("sohel", "m4"), R("rahim", "m1"), R("sisA", "m2")],
+    roles: [R("roni", "bow", ["oar"]), R("narrator", "stern", ["oar"]), R("momena", "n4"), R("sohel", "m4"), R("rahim", "m1"), R("sisA", "m2")],
     amb: ["rain-low", "water", "oar", "crickets-low"],
     fade: [16, 20],
     beats: (k) => [
-      k.nar(240, look("momena", "ahead", 200)),
+      k.nar(240, look("momena", "ahead", 200), gesture("momena", "point", 100, "ahead")),
       k.nar(241, emo("momena", "neutral")),
       k.nar(242, emo("momena", "relieved"), look("roni", "momena", 100)),
     ].flat(),
@@ -723,7 +739,7 @@ export const CLIPS: ClipDef[] = [
       k.nar(249, enter("momena", "right", "yard-center"), later(14, enter("sohel", "right", { near: "momena", gap: 120 })), look("narrator", "path", 150)),
       k.say(250, "narrator", "roni", { emo: "happy", g: "point", pointAt: "sohel" }),
       k.say(251, "roni", "narrator", { emo: "laugh" }),
-      k.nar(252, walk("sohel", "exit-L"), later(40, walk("momena", "exit-L")), emo("narrator", "neutral")),
+      k.nar(252, emo("narrator", "neutral"), look("narrator", "sohel", 45), look("momena", "sohel", 45)),
     ].flat(),
   },
   {
@@ -792,7 +808,7 @@ export function buildFilm(): { clips: FilmClip[]; frames: number } {
       beats,
     };
     STORY_BY_KEY[key] = story;
-    clips.push({ def, key, start: f0, frames: f1 - f0, audio: { cues, durationFrames: f1 - f0, voice: voiceSlice(f0, f1 - f0) }, tsec: t0 });
+    clips.push({ def, key, start: f0, frames: f1 - f0, audio: { cues, durationFrames: f1 - f0, voice: voiceSlice(f0, f1 - f0), mouthVoice: mouthSlice(f0, f1 - f0) }, tsec: t0 });
   });
   return { clips, frames: sec(endT) };
 }
